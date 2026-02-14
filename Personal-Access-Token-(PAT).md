@@ -1,6 +1,4 @@
-# Personal Access Token (PAT) Guide
-
-Complete guide to creating and managing Personal Access Tokens for GitHub Star Tracker.
+Complete guide to creating and managing **P**ersonal **A**ccess **T**okens (PAT) for GitHub Star Tracker.
 
 ## 📋 Overview
 

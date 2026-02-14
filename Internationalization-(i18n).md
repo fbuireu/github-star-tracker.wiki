@@ -1,5 +1,3 @@
-# Internationalization
-
 GitHub Star Tracker supports multiple languages for reports, charts, and email notifications.
 
 ## Supported Languages

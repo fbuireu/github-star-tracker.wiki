@@ -28,7 +28,7 @@ jobs:
 **What it does:**
 
 - Tracks all repositories (public and private)
-- Generates reports with charts
+- Generates reports with animated SVG charts
 - Saves to `star-tracker-data` branch
 - Uses English locale
 - No email notifications
@@ -204,6 +204,18 @@ user1@example.com,user2@example.com,team@company.com
 
 ## 📊 Chart Examples
 
+### How Charts Work
+
+GitHub Star Tracker generates two types of charts:
+
+- **Animated SVG charts** — Committed to the `charts/` directory on the data branch. Used in the Markdown report and embeddable in your README. Feature a smooth line-draw animation and staggered point fade-in.
+- **QuickChart.io URLs** — Used in HTML email reports (email clients don't support CSS animations). Also used for comparison, per-repo, and forecast charts.
+
+> [!NOTE]
+> The aggregate star history chart on the data branch is a self-contained SVG file with no external dependencies. It will render even if QuickChart.io is unavailable.
+
+---
+
 ### Charts Disabled
 
 Generate text-only reports:
@@ -217,7 +229,6 @@ Generate text-only reports:
 
 **Use cases:**
 
-- Reduce QuickChart API calls
 - Faster workflow execution
 - Smaller email size
 - Only need JSON data
@@ -248,7 +259,7 @@ Generate text-only reports:
     html_body: ${{ steps.tracker.outputs.report-html }}
 ```
 
-**Result:** HTML email with embedded chart images.
+**Result:** HTML email with embedded chart images (via QuickChart.io). The data branch Markdown report uses the animated SVG chart instead.
 
 ---
 
@@ -547,7 +558,7 @@ Send different language reports to different teams:
 
 ---
 
-## 📱 Display Badge Examples
+## 📱 Display Examples
 
 ### Basic Badge in README
 
@@ -569,6 +580,44 @@ Make the badge clickable:
 
 ```markdown
 [![GitHub Stars](https://raw.githubusercontent.com/USERNAME/REPO/star-tracker-data/stars-badge.svg)](https://github.com/USERNAME/REPO/tree/star-tracker-data)
+```
+
+---
+
+### Star History Chart in README
+
+Embed the animated star history chart directly in your README:
+
+```markdown
+![Star History](https://raw.githubusercontent.com/USERNAME/REPO/star-tracker-data/charts/star-history.svg)
+```
+
+The chart updates automatically on each run and features an animated line that draws the star growth trend.
+
+---
+
+### Chart with Link
+
+Make the chart clickable to view the full report:
+
+```markdown
+[![Star History](https://raw.githubusercontent.com/USERNAME/REPO/star-tracker-data/charts/star-history.svg)](https://github.com/USERNAME/REPO/tree/star-tracker-data)
+```
+
+---
+
+### Badge + Chart Together
+
+Show both the badge and the chart in your README:
+
+```markdown
+# My Project
+
+[![GitHub Stars](https://raw.githubusercontent.com/USERNAME/REPO/star-tracker-data/stars-badge.svg)](https://github.com/USERNAME/REPO/tree/star-tracker-data)
+
+## Star History
+
+[![Star History](https://raw.githubusercontent.com/USERNAME/REPO/star-tracker-data/charts/star-history.svg)](https://github.com/USERNAME/REPO/tree/star-tracker-data)
 ```
 
 ---

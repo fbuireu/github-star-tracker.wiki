@@ -1,5 +1,3 @@
-# Viewing Reports
-
 GitHub Star Tracker provides **multiple ways** to access your star tracking data. You don't need to use email to view reports — the action automatically saves data to a dedicated branch.
 
 ## 📊 Method 1: Data Branch (Primary)

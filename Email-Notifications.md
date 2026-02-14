@@ -1,5 +1,3 @@
-# Email Notifications
-
 GitHub Star Tracker can send HTML email reports with star trend charts. This guide covers both built-in SMTP and external email action setups.
 
 ## 📧 Email Report Features

@@ -4,9 +4,9 @@ Architectural decisions, technology choices, and engineering philosophy behind G
 
 ## Architecture Philosophy
 
-### Functional Core, Imperative Shell
+### Mini DDD with Functional Core
 
-The action follows a clear architectural pattern that separates pure business logic from side effects:
+The action follows a **Mini Domain-Driven Design** architecture combined with a **Functional Core, Imperative Shell** pattern. Each bounded context owns its data types and operations, with dependencies flowing strictly inward:
 
 ```mermaid
 ---
@@ -15,52 +15,181 @@ config:
   theme: neutral
 ---
 graph TB
-    subgraph "GitHub Actions Runtime"
-        runtime["Node.js Runtime"]
-        sdk["GitHub Actions SDK"]
+    subgraph "Bootstrap"
+        index["index.ts"]
     end
 
-    subgraph "Functional Core (Pure)"
-        filter["Repository Filtering"]
-        compare["Delta Computation"]
-        format["Report Formatting"]
+    subgraph "Application Layer"
+        tracker["tracker.ts — Orchestrator"]
     end
 
-    subgraph "Imperative Shell (Effects)"
-        api["GitHub API Calls"]
-        git["Git Operations"]
-        smtp["Email Delivery"]
+    subgraph "Domain Layer (Pure)"
+        types["types.ts — Core Types"]
+        comparison["comparison.ts — Delta Computation"]
+        snapshot["snapshot.ts — Immutable History"]
+        formatting["formatting.ts — Display Helpers"]
     end
 
-    runtime --> sdk
-    sdk --> api
-    api --> filter
-    filter --> compare
-    compare --> format
-    format --> git
-    format --> smtp
+    subgraph "Config Layer"
+        configTypes["types.ts — Config Schema"]
+        defaults["defaults.ts — Default Values"]
+        parsers["parsers.ts — Pure Parsers"]
+        loader["loader.ts — Config Resolution"]
+    end
 
-    style runtime fill:#e1f5ff,stroke:#01579b,stroke-width:2px
-    style filter fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
-    style compare fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
-    style format fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
-    style api fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
-    style git fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
-    style smtp fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
+    subgraph "Infrastructure Layer (Effects)"
+        subgraph "github/"
+            ghTypes["types.ts — Anti-Corruption Layer"]
+            client["client.ts — API Client"]
+            filters["filters.ts — Repo Filtering"]
+        end
+        subgraph "git/"
+            commands["commands.ts — Shell Executor"]
+            worktree["worktree.ts — Branch Management"]
+        end
+        subgraph "persistence/"
+            storage["storage.ts — File I/O & Git Commit"]
+        end
+    end
+
+    subgraph "Reporting Layer (Pure)"
+        shared["shared.ts — Report Data Prep"]
+        markdown["markdown.ts — Markdown Report"]
+        html["html.ts — HTML Report"]
+        chart["chart.ts — Trend Charts"]
+        badge["badge.ts — SVG Badge"]
+        constants["constants.ts — Visual Constants"]
+    end
+
+    subgraph "Notification Layer (Effects)"
+        email["email.ts — SMTP Delivery"]
+    end
+
+    index --> tracker
+    tracker --> loader
+    tracker --> comparison
+    tracker --> snapshot
+    tracker --> filters
+    tracker --> worktree
+    tracker --> storage
+    tracker --> markdown
+    tracker --> html
+    tracker --> badge
+    tracker --> email
+
+    comparison --> types
+    snapshot --> types
+    formatting --> types
+    filters --> client
+    filters --> ghTypes
+    client --> ghTypes
+    worktree --> commands
+    storage --> commands
+    markdown --> shared
+    html --> shared
+    shared --> types
+    markdown --> chart
+    html --> chart
+    badge --> constants
+    chart --> constants
+
+    style index fill:#e1f5ff,stroke:#01579b,stroke-width:2px
+    style tracker fill:#e1f5ff,stroke:#01579b,stroke-width:2px
+    style types fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
+    style comparison fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
+    style snapshot fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
+    style formatting fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
+    style client fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
+    style filters fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
+    style worktree fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
+    style storage fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
+    style email fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
+    style commands fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
+    style ghTypes fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
+    style markdown fill:#fff3e0,stroke:#e65100,stroke-width:2px
+    style html fill:#fff3e0,stroke:#e65100,stroke-width:2px
+    style chart fill:#fff3e0,stroke:#e65100,stroke-width:2px
+    style badge fill:#fff3e0,stroke:#e65100,stroke-width:2px
+    style shared fill:#fff3e0,stroke:#e65100,stroke-width:2px
+    style constants fill:#fff3e0,stroke:#e65100,stroke-width:2px
 ```
 
-**Core Principles:**
+### Bounded Contexts
 
-- **Pure Functions** — All business logic (filtering, comparison, formatting) is deterministic and testable
-- **Isolated Side Effects** — API calls, Git operations, and email are pushed to the edges
-- **Single Orchestrator** — `index.ts` coordinates all phases with explicit error handling
-- **No Shared Mutable State** — Data flows unidirectionally through the pipeline
+The codebase is organized into six bounded contexts, each with a clear responsibility:
+
+| Context | Directory | Responsibility | Purity |
+|---------|-----------|----------------|--------|
+| **Domain** | `src/domain/` | Core types, star comparison, snapshot management, formatting | Pure |
+| **Config** | `src/config/` | Configuration schema, defaults, parsing, loading | Mostly pure (I/O in loader) |
+| **Infrastructure** | `src/infrastructure/` | GitHub API, Git operations, file persistence | Side effects |
+| **Reporting** | `src/reporting/` | Markdown, HTML, chart, badge generation | Pure |
+| **Notification** | `src/notification/` | Email delivery via SMTP | Side effects |
+| **Application** | `src/application/` | Orchestration of all bounded contexts | Coordinator |
+
+### Core Principles
+
+- **Dependency Rule** — Dependencies flow inward: Infrastructure and Reporting depend on Domain, never the reverse
+- **Anti-Corruption Layer** — `infrastructure/github/types.ts` isolates the GitHub API shape from domain types
+- **Immutable Data** — `addSnapshot()` returns a new `History` instead of mutating the existing one
+- **Pure Functions** — All business logic (comparison, formatting, report generation) is deterministic and testable
+- **Isolated Side Effects** — API calls, Git operations, file I/O, and email are pushed to the edges
+- **Single Orchestrator** — `application/tracker.ts` coordinates all phases with explicit error handling
+- **Thin Bootstrap** — `index.ts` is a two-line file that delegates immediately to the orchestrator
 
 **Benefits:**
 
-- Easy to test (pure functions don't require mocking)
+- Easy to test — pure functions don't require mocking (98% statement coverage)
 - Changes to external systems don't affect core logic
 - Clear separation of "what to do" vs "how to interact with the world"
+- Each module can be understood, tested, and modified independently
+
+---
+
+## Project Structure
+
+```
+src/
+├── index.ts                              # Bootstrap (2 lines)
+├── application/
+│   └── tracker.ts                        # Orchestrator
+├── domain/
+│   ├── types.ts                          # RepoInfo, Snapshot, History, Summary, ComparisonResults
+│   ├── comparison.ts                     # compareStars(), createSnapshot()
+│   ├── snapshot.ts                       # getLastSnapshot(), addSnapshot() (immutable)
+│   └── formatting.ts                     # formatCount(), deltaIndicator(), trendIcon(), formatDate()
+├── config/
+│   ├── types.ts                          # Config, Visibility types
+│   ├── defaults.ts                       # DEFAULTS, VALID_VISIBILITIES
+│   ├── parsers.ts                        # parseList(), parseBool(), parseNumber()
+│   └── loader.ts                         # loadConfig(), loadConfigFile()
+├── infrastructure/
+│   ├── github/
+│   │   ├── types.ts                      # Octokit, GitHubRepo (anti-corruption layer)
+│   │   ├── client.ts                     # fetchRepos()
+│   │   └── filters.ts                    # filterRepos(), mapRepos(), getRepos()
+│   ├── git/
+│   │   ├── commands.ts                   # execute() shell helper
+│   │   └── worktree.ts                   # initializeDataBranch(), cleanup()
+│   └── persistence/
+│       └── storage.ts                    # readHistory(), writeHistory(), writeReport(), writeBadge(), commitAndPush()
+├── reporting/
+│   ├── constants.ts                      # COLORS, CHART, BADGE, TOP_REPOS_COUNT
+│   ├── shared.ts                         # prepareReportData(), GenerateReportParams, ReportData
+│   ├── markdown.ts                       # generateMarkdownReport()
+│   ├── html.ts                           # generateHtmlReport()
+│   ├── chart.ts                          # generateChartUrl(), generateComparisonChartUrl(), generatePerRepoChartUrl()
+│   ├── badge.ts                          # generateBadge()
+│   └── index.ts                          # Re-exports
+├── notification/
+│   └── email.ts                          # EmailConfig, getEmailConfig(), sendEmail()
+└── i18n/
+    ├── index.ts                          # getTranslations(), Locale type
+    ├── en.json
+    ├── es.json
+    ├── ca.json
+    └── it.json
+```
 
 ---
 
@@ -104,9 +233,31 @@ The project uses TypeScript's strict mode to eliminate entire classes of bugs:
 | Startup Time | ~2-5 seconds | ~30-60 seconds |
 | Size | <1MB bundled | ~100MB+ image |
 | Maintenance | npm dependencies | Dockerfile + deps |
-| Cross-platform | ✅ Works everywhere | Linux only |
+| Cross-platform | Works everywhere | Linux only |
 
 **Decision:** Node.js provides better performance and simpler maintenance.
+
+---
+
+### Biome as Linter/Formatter
+
+**Why Biome?**
+
+- **All-in-one** — Replaces both ESLint and Prettier with a single tool
+- **Speed** — Written in Rust, orders of magnitude faster than ESLint
+- **Zero Configuration** — Opinionated defaults that just work
+- **Import Sorting** — Automatic import organization built-in
+
+**Why Not ESLint + Prettier?**
+
+| Criterion | Biome | ESLint + Prettier |
+|-----------|-------|-------------------|
+| Tools needed | 1 | 2 (+ config to avoid conflicts) |
+| Speed | ~100ms | ~3-5s |
+| Configuration | Minimal | Multiple config files |
+| TypeScript | Native | Requires parser plugin |
+
+**Decision:** Biome provides faster feedback with simpler setup.
 
 ---
 
@@ -169,6 +320,29 @@ Jest is mature and battle-tested, but:
 
 ## Design Decisions
 
+### Why Mini DDD?
+
+**Problem:** The original codebase had a flat file structure where responsibilities were mixed across files. `config.ts` was a god file (parsing, loading, defaults, types). `report.ts` contained both Markdown and HTML generation. Utility functions lived in a generic `utils.ts`.
+
+**Options Considered:**
+
+| Approach | Pros | Cons |
+|----------|------|------|
+| **Flat structure** | Simple for small projects | Mixes concerns, hard to navigate |
+| **Feature-based** | Good for UI projects | Doesn't fit a pipeline architecture |
+| **Full DDD** | Clean boundaries | Overkill for a small action |
+| **Mini DDD** | Clean boundaries, right-sized | Slightly more directories |
+
+**Decision:** Mini DDD provides the benefits of domain separation without the ceremony of full DDD. Six bounded contexts (domain, config, infrastructure, reporting, notification, application) map naturally to the action's pipeline stages.
+
+**Key Patterns Applied:**
+
+- **Anti-Corruption Layer** — `infrastructure/github/types.ts` defines `GitHubRepo` mirroring the API shape, preventing GitHub's schema from leaking into domain types
+- **Immutable Operations** — `addSnapshot()` returns a new `History` instead of mutating, making the data flow explicit and testable
+- **Shared Report Data** — `reporting/shared.ts` extracts common data preparation used by both Markdown and HTML reports, eliminating duplication
+
+---
+
 ### Why Orphan Branch for Data Storage?
 
 **Problem:** Where to store historical tracking data?
@@ -177,16 +351,16 @@ Jest is mature and battle-tested, but:
 
 | Solution | Storage Limits | History | Automation | Portability | External Dependencies | Decision |
 |----------|----------------|---------|------------|-------------|----------------------|----------|
-| **Same branch as code** | Unlimited | Clutters commit log | Native Git | ✅ Portable | None | ❌ Mixes concerns |
-| **GitHub Releases** | 2GB per release | Immutable blobs | API-heavy | ⚠️ GitHub-only | GitHub API | ❌ Not updateable |
-| **External Database** | Depends on service | Requires migrations | API-heavy | ❌ Not portable | Database service | ❌ Complex setup |
-| **Orphan Branch** | Unlimited* | Full Git history | Native Git | ✅ Portable | None | ✅ **Selected** |
+| **Same branch as code** | Unlimited | Clutters commit log | Native Git | Portable | None | Mixes concerns |
+| **GitHub Releases** | 2GB per release | Immutable blobs | API-heavy | GitHub-only | GitHub API | Not updateable |
+| **External Database** | Depends on service | Requires migrations | API-heavy | Not portable | Database service | Complex setup |
+| **Orphan Branch** | Unlimited* | Full Git history | Native Git | Portable | None | **Selected** |
 
 <sub>* Within Git LFS limits if needed</sub>
 
 **Decision:** Orphan branch provides the best balance of simplicity, portability, and functionality.
 
-**Technical Implementation:** Uses Git worktrees to manipulate the data branch without affecting main branch checkout.
+**Technical Implementation:** Uses Git worktrees to manipulate the data branch without affecting main branch checkout. The worktree directory is dynamically derived from the `dataBranch` configuration parameter (`.${dataBranch}`), ensuring it adapts when users customize the branch name.
 
 ---
 
@@ -265,15 +439,16 @@ Jest is mature and battle-tested, but:
 
 | Aspect | Branch Switching (`git checkout`) | Git Worktrees |
 |--------|-----------------------------------|---------------|
-| **Command** | `git checkout star-tracker-data` | `git worktree add .star-tracker-data` |
 | **Working Tree** | Entire tree switches | Isolated subdirectory |
-| **File Handles** | ❌ Destroyed on switch | ✅ Preserved |
-| **IDE Integration** | ⚠️ Breaks on switch | ✅ Remains stable |
-| **Clean State Required** | ✅ Yes | ❌ No |
+| **File Handles** | Destroyed on switch | Preserved |
+| **IDE Integration** | Breaks on switch | Remains stable |
+| **Clean State Required** | Yes | No |
 | **Performance** | Slow for large repos | Fast |
-| **Simultaneous Access** | ❌ One branch at a time | ✅ Both accessible |
+| **Simultaneous Access** | One branch at a time | Both accessible |
 
 **Decision:** Worktrees eliminate entire classes of problems with minimal complexity increase.
+
+**Dynamic Directory:** The worktree directory is derived as `.${dataBranch}` from the configurable branch name, rather than being hardcoded. This ensures the directory adapts when users customize `data-branch`.
 
 ---
 
@@ -286,7 +461,12 @@ Jest is mature and battle-tested, but:
 ```
 main branch
 ├── src/
-├── tests/
+│   ├── domain/
+│   ├── config/
+│   ├── infrastructure/
+│   ├── reporting/
+│   ├── notification/
+│   └── application/
 └── README.md (project docs)
 
 star-tracker-data branch (orphan)
@@ -318,7 +498,16 @@ Users can set `max-history` to:
 - `365` — Daily tracking for a year
 - `0` — Unlimited (for archives)
 
-**Implementation:** Sliding window that evicts oldest snapshots when limit reached.
+**Implementation:** Immutable sliding window via `addSnapshot()`:
+
+```typescript
+export function addSnapshot(history: History, snapshot: Snapshot, maxHistory: number): History {
+  const snapshots = [...history.snapshots, snapshot].slice(-maxHistory);
+  return { snapshots };
+}
+```
+
+Pruning lives in the domain layer as a pure function, completely decoupled from persistence I/O.
 
 ---
 
@@ -328,19 +517,31 @@ Users can set `max-history` to:
 
 | Test Type | Scope | Examples | Mocking Level | Purpose |
 |-----------|-------|----------|---------------|--------|
-| **Unit Tests** | Pure functions | Configuration parsing, delta computation, badge generation | None | Test business logic in isolation |
-| **Integration Tests** | Module interaction | API + filtering, report + i18n | Minimal (external APIs only) | Test system components working together |
-| **End-to-End Tests** | Full workflows | Complete orchestration, error handling, edge cases | Heavy (all external systems) | Test complete action execution |
+| **Unit Tests** | Pure functions | Delta computation, formatting, parsing, badge generation | None | Test business logic in isolation |
+| **Integration Tests** | Module interaction | API + filtering, report + i18n + charts | Minimal (external APIs only) | Test system components working together |
+| **Boundary Tests** | Side effects | Git worktree, persistence, email | Heavy (all external systems) | Test infrastructure layer contracts |
+
+### Coverage Strategy
+
+| Layer | Coverage Target | Rationale |
+|-------|----------------|-----------|
+| Domain | ~100% | Pure functions, zero excuses |
+| Config | ~95% | Pure parsers + loader I/O edge cases |
+| Infrastructure | ~100% | Mocked boundaries, test all paths |
+| Reporting | ~97% | Template output assertions |
+| Notification | ~100% | Mocked SMTP, test all branches |
+
+**Current:** 98.09% statement coverage, 100% function coverage across 111 tests.
 
 ### Mocking Strategy
 
 **Principle:** Mock at the boundary, not in the middle.
 
 ```typescript
-// ✅ Good: Mock external API
+// Good: Mock external API
 const mockGitHub = { rest: { repos: { listForAuthenticatedUser: mockFn } } };
 
-// ❌ Bad: Mock internal function
+// Bad: Mock internal function
 const mockFilterRepos = vi.fn();
 ```
 
@@ -348,6 +549,18 @@ const mockFilterRepos = vi.fn();
 - Tests remain valid when internal implementation changes
 - Real code paths exercised
 - Confidence in actual behavior
+
+### Excluded from Coverage
+
+Files excluded from coverage thresholds (pure types, constants, or orchestration code):
+
+- `src/index.ts` — Two-line bootstrap
+- `src/application/tracker.ts` — Orchestrator (would require mocking everything)
+- `src/domain/types.ts` — Pure type definitions
+- `src/config/types.ts` — Pure type definitions
+- `src/config/defaults.ts` — Static constants
+- `src/infrastructure/github/types.ts` — Anti-corruption layer types
+- `src/reporting/constants.ts` — Visual constants
 
 ---
 
@@ -370,7 +583,7 @@ The action requires minimal permissions:
 | Aspect | `GITHUB_TOKEN` | Personal Access Token (PAT) |
 |--------|----------------|-----------------------------|
 | **Scope** | Current repository only | All user repositories |
-| **`/user/repos` Endpoint** | ❌ Not accessible | ✅ Accessible |
+| **`/user/repos` Endpoint** | Not accessible | Accessible |
 | **Security Model** | Intentionally restrictive | User-controlled permissions |
 | **Setup** | Automatic | Requires manual creation |
 
@@ -405,10 +618,11 @@ The action requires minimal permissions:
 
 **Practical Optimizations:**
 
-- **GitHub API** — Maximize page size (100 repos/page)
+- **GitHub API** — Maximize page size (`REPOS_PER_PAGE = 100`)
 - **Bundling** — Tree shaking removes unused code
 - **Caching** — Nothing cached between runs (stateless execution)
 - **Memory** — Single-pass algorithms, no unnecessary allocations
+- **Named Constants** — `REPOS_PER_PAGE`, `SECURE_SMTP_PORT`, `TOP_REPOS_COUNT` eliminate magic numbers
 
 **Anti-pattern Avoided:** Premature optimization. The action runs in ~30-60 seconds for typical usage — further optimization provides diminishing returns.
 
@@ -450,3 +664,34 @@ Before adding any dependency:
 **Philosophy:** Dependencies are liabilities. Only add when benefit significantly exceeds cost.
 
 ---
+
+## CI/CD Pipeline
+
+### Validation Pipeline
+
+```yaml
+pnpm run validate = check + test:coverage + build
+```
+
+| Step | Tool | Purpose |
+|------|------|---------|
+| `check` | Biome + tsc | Lint, format, type-check |
+| `test:coverage` | Vitest + v8 | 111 tests, 98%+ coverage |
+| `build` | esbuild | Bundle to `dist/index.js` |
+
+### Workflow Configuration
+
+| Workflow | Trigger | Concurrency |
+|----------|---------|-------------|
+| **CI** | Push/PR to `main` | `ci-${{ github.ref }}` (cancel-in-progress) |
+| **Release** | Push to `main` | `release` (no cancel) |
+
+### Release Strategy
+
+**semantic-release** automates versioning based on conventional commits:
+
+- `fix:` → Patch release
+- `feat:` → Minor release
+- `BREAKING CHANGE:` → Major release
+
+Major version tags (e.g., `v1`) are automatically updated to point to the latest release, enabling `uses: fbuireu/github-star-tracker@v1` to always resolve to the latest compatible version.

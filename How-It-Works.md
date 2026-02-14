@@ -215,7 +215,7 @@ GitHubRepo (API) → RepoInfo (Internal)
 
 ### Orphan Branch Initialization
 
-**File:** `src/data/data-branch.ts` → `initDataBranch()` function
+**File:** `src/data/data-branch.ts` → `initializeDataBranch()` function
 
 Creates or accesses a **Git worktree** for the data branch, isolating data persistence from source code.
 
@@ -229,7 +229,7 @@ Creates or accesses a **Git worktree** for the data branch, isolating data persi
 **Technical Workflow:**
 
 ```typescript
-export function initDataBranch(dataBranch: string): string {
+export function initializeDataBranch(dataBranch: string): string {
   // 1. Configure Git identity for commits
   execute('git config user.name "github-actions[bot]"');
   execute('git config user.email "github-actions[bot]@users.noreply.github.com"');

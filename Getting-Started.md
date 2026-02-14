@@ -1,5 +1,3 @@
-# Getting Started
-
 This guide will walk you through setting up GitHub Star Tracker in your repository.
 
 ## Prerequisites

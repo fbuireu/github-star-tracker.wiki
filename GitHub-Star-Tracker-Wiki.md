@@ -1,5 +1,3 @@
-# GitHub Star Tracker Wiki
-
 Welcome to the **GitHub Star Tracker** documentation! This action automatically tracks stars across your GitHub repositories and generates beautiful reports with trend visualization.
 
 ## 📚 Documentation Sections

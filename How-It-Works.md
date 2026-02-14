@@ -231,31 +231,31 @@ Creates or accesses a **Git worktree** for the data branch, isolating data persi
 ```typescript
 export function initDataBranch(dataBranch: string): string {
   // 1. Configure Git identity for commits
-  exec('git config user.name "github-actions[bot]"');
-  exec('git config user.email "github-actions[bot]@users.noreply.github.com"');
+  execute('git config user.name "github-actions[bot]"');
+  execute('git config user.email "github-actions[bot]@users.noreply.github.com"');
 
   // 2. Check if data branch exists remotely
   let branchExists = false;
   try {
-    exec(`git ls-remote --exit-code --heads origin ${dataBranch}`);
+    execute(`git ls-remote --exit-code --heads origin ${dataBranch}`);
     branchExists = true;
   } catch { /* branch doesn't exist */ }
 
   // 3. Remove stale worktree if present
   if (fs.existsSync(DATA_DIR)) {
-    exec(`git worktree remove ${DATA_DIR} --force`);
+    execute(`git worktree remove ${DATA_DIR} --force`);
   }
 
   // 4. Create worktree
   if (branchExists) {
-    exec(`git fetch origin ${dataBranch}`);
-    exec(`git worktree add ${DATA_DIR} origin/${dataBranch}`);
+    execute(`git fetch origin ${dataBranch}`);
+    execute(`git worktree add ${DATA_DIR} origin/${dataBranch}`);
   } else {
     // First run: create orphan branch
-    exec(`git worktree add --detach ${DATA_DIR}`);
-    exec(`git checkout --orphan ${dataBranch}`, { cwd: DATA_DIR });
-    exec('git rm -rf . || true', { cwd: DATA_DIR });
-    exec('git commit --allow-empty -m "Initialize star tracker data"', { cwd: DATA_DIR });
+    execute(`git worktree add --detach ${DATA_DIR}`);
+    execute(`git checkout --orphan ${dataBranch}`, { cwd: DATA_DIR });
+    execute('git rm -rf . || true', { cwd: DATA_DIR });
+    execute('git commit --allow-empty -m "Initialize star tracker data"', { cwd: DATA_DIR });
   }
 
   return DATA_DIR; // ".star-tracker-data"
@@ -478,17 +478,17 @@ Stages, commits, and pushes all changes to the data branch.
 export function commitAndPush({ dataDir, dataBranch, message }): boolean {
   const cwd = path.resolve(dataDir);
 
-  exec('git add -A', { cwd });
+  execute('git add -A', { cwd });
 
   // Check if there are staged changes
   try {
-    exec('git diff --cached --quiet', { cwd });
+    execute('git diff --cached --quiet', { cwd });
     core.info('No data changes to commit');
     return false; // No changes
   } catch { /* Changes exist, proceed */ }
 
-  exec(`git commit -m "${message}"`, { cwd });
-  exec(`git push origin HEAD:${dataBranch}`, { cwd });
+  execute(`git commit -m "${message}"`, { cwd });
+  execute(`git push origin HEAD:${dataBranch}`, { cwd });
   core.info(`Data committed and pushed to ${dataBranch}`);
   return true;
 }
@@ -600,7 +600,7 @@ async function run(): Promise<void> {
 **Failure Modes:**
 
 - **API Errors** — Caught in `fetchRepos()`, re-thrown with descriptive context
-- **Git Errors** — Caught in `exec()`, augmented with command and stderr
+- **Git Errors** — Caught in `execute()`, augmented with command and stderr
 - **File I/O Errors** — Propagated from `fs` operations
 - **Email Errors** — Logged as warnings via `core.warning()`, do not fail action
 
@@ -613,7 +613,7 @@ Ensures the temporary worktree is removed regardless of success or failure.
 ```typescript
 export function cleanup(dataDir: string): void {
   try {
-    exec(`git worktree remove ${dataDir} --force`);
+    execute(`git worktree remove ${dataDir} --force`);
   } catch {
     core.debug(`Worktree cleanup for "${dataDir}" failed, may already be removed`);
   }

@@ -1,5 +1,3 @@
-# Troubleshooting
-
 Common issues and solutions for GitHub Star Tracker.
 
 ## 🔑 Authentication Issues

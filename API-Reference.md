@@ -1,5 +1,3 @@
-# API Reference
-
 Complete reference for GitHub Star Tracker inputs and outputs.
 
 ## Inputs

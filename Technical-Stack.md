@@ -450,10 +450,3 @@ Before adding any dependency:
 **Philosophy:** Dependencies are liabilities. Only add when benefit significantly exceeds cost.
 
 ---
-
-## Related Documentation
-
-- **[How It Works](How-It-Works)** — Detailed execution flow and implementation
-- **[Configuration](Configuration)** — All available options
-- **[Data Management](Data-Management)** — Storage format and retention
-- **[API Reference](API-Reference)** — Inputs and outputs

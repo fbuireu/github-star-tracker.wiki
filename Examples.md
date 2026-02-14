@@ -1,5 +1,3 @@
-# Examples
-
 Real-world configuration examples for GitHub Star Tracker.
 
 ## 🚀 Basic Examples

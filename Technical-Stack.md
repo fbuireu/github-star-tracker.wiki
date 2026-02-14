@@ -50,19 +50,18 @@ graph TB
         subgraph "persistence/"
             storage["storage.ts — File I/O & Git Commit"]
         end
+        subgraph "notification/"
+            email["email.ts — SMTP Delivery"]
+        end
     end
 
-    subgraph "Reporting Layer (Pure)"
+    subgraph "Presentation Layer (Pure)"
         shared["shared.ts — Report Data Prep"]
         markdown["markdown.ts — Markdown Report"]
         html["html.ts — HTML Report"]
         chart["chart.ts — Trend Charts"]
         badge["badge.ts — SVG Badge"]
         constants["constants.ts — Visual Constants"]
-    end
-
-    subgraph "Notification Layer (Effects)"
-        email["email.ts — SMTP Delivery"]
     end
 
     index --> tracker
@@ -116,30 +115,31 @@ graph TB
 
 ### Bounded Contexts
 
-The codebase is organized into six bounded contexts, each with a clear responsibility:
+The codebase is organized into five bounded contexts, each with a clear responsibility:
 
 | Context | Directory | Responsibility | Purity |
 |---------|-----------|----------------|--------|
 | **Domain** | `src/domain/` | Core types, star comparison, snapshot management, formatting | Pure |
 | **Config** | `src/config/` | Configuration schema, defaults, parsing, loading | Mostly pure (I/O in loader) |
-| **Infrastructure** | `src/infrastructure/` | GitHub API, Git operations, file persistence | Side effects |
-| **Reporting** | `src/reporting/` | Markdown, HTML, chart, badge generation | Pure |
-| **Notification** | `src/notification/` | Email delivery via SMTP | Side effects |
+| **Infrastructure** | `src/infrastructure/` | GitHub API, Git operations, file persistence, email delivery | Side effects |
+| **Presentation** | `src/presentation/` | Markdown, HTML, chart, badge generation | Pure |
 | **Application** | `src/application/` | Orchestration of all bounded contexts | Coordinator |
 
 ### Core Principles
 
-- **Dependency Rule** — Dependencies flow inward: Infrastructure and Reporting depend on Domain, never the reverse
+- **Dependency Rule** — Dependencies flow inward: Infrastructure and Presentation depend on Domain, never the reverse
 - **Anti-Corruption Layer** — `infrastructure/github/types.ts` isolates the GitHub API shape from domain types
 - **Immutable Data** — `addSnapshot()` returns a new `History` instead of mutating the existing one
 - **Pure Functions** — All business logic (comparison, formatting, report generation) is deterministic and testable
 - **Isolated Side Effects** — API calls, Git operations, file I/O, and email are pushed to the edges
 - **Single Orchestrator** — `application/tracker.ts` coordinates all phases with explicit error handling
 - **Thin Bootstrap** — `index.ts` is a two-line file that delegates immediately to the orchestrator
+- **Named Parameters** — All functions with 2+ arguments use destructured named params with an interface (`function foo({ a, b }: FooParams)`)
+- **Path Aliases** — Cross-layer imports use aliases (`@domain/*`, `@infrastructure/*`, etc.); same-layer imports stay relative
 
 **Benefits:**
 
-- Easy to test — pure functions don't require mocking (98% statement coverage)
+- Easy to test — pure functions don't require mocking (98%+ statement coverage)
 - Changes to external systems don't affect core logic
 - Clear separation of "what to do" vs "how to interact with the world"
 - Each module can be understood, tested, and modified independently
@@ -171,9 +171,11 @@ src/
 │   ├── git/
 │   │   ├── commands.ts                   # execute() shell helper
 │   │   └── worktree.ts                   # initializeDataBranch(), cleanup()
+│   ├── notification/
+│   │   └── email.ts                      # EmailConfig, getEmailConfig(), sendEmail()
 │   └── persistence/
 │       └── storage.ts                    # readHistory(), writeHistory(), writeReport(), writeBadge(), commitAndPush()
-├── reporting/
+├── presentation/
 │   ├── constants.ts                      # COLORS, CHART, BADGE, TOP_REPOS_COUNT
 │   ├── shared.ts                         # prepareReportData(), GenerateReportParams, ReportData
 │   ├── markdown.ts                       # generateMarkdownReport()
@@ -181,14 +183,38 @@ src/
 │   ├── chart.ts                          # generateChartUrl(), generateComparisonChartUrl(), generatePerRepoChartUrl()
 │   ├── badge.ts                          # generateBadge()
 │   └── index.ts                          # Re-exports
-├── notification/
-│   └── email.ts                          # EmailConfig, getEmailConfig(), sendEmail()
 └── i18n/
     ├── index.ts                          # getTranslations(), Locale type
     ├── en.json
     ├── es.json
     ├── ca.json
     └── it.json
+```
+
+### Path Aliases
+
+Cross-layer imports use aliases configured in `tsconfig.json`, resolved by `vite-tsconfig-paths` (Vitest) and `esbuild` alias:
+
+| Alias | Maps to |
+|-------|---------|
+| `@application/*` | `src/application/*` |
+| `@config/*` | `src/config/*` |
+| `@domain/*` | `src/domain/*` |
+| `@i18n` | `src/i18n/index.ts` |
+| `@infrastructure/*` | `src/infrastructure/*` |
+| `@presentation/*` | `src/presentation/*` |
+
+Same-layer imports stay relative (e.g., `./types`, `./commands`).
+
+### Dependency Flow
+
+```
+application → config, domain, i18n, infrastructure, presentation
+presentation → domain, i18n
+infrastructure → config, domain, i18n
+config → i18n
+domain → i18n
+i18n → (none)
 ```
 
 ---
@@ -269,6 +295,7 @@ The project uses TypeScript's strict mode to eliminate entire classes of bugs:
 - **Zero Configuration** — Works out-of-box for TypeScript
 - **Tree Shaking** — Removes unused code automatically
 - **Single Binary** — No plugin ecosystem complexity
+- **Alias Support** — Resolves path aliases natively via `alias` config
 
 **Alternatives Considered:**
 
@@ -291,6 +318,7 @@ The project uses TypeScript's strict mode to eliminate entire classes of bugs:
 - **Fast** — Instant hot module reloading in watch mode
 - **Less Configuration** — Works with TypeScript out-of-box
 - **Better DX** — Clearer error messages and stack traces
+- **Vite Plugin Ecosystem** — `vite-tsconfig-paths` resolves path aliases seamlessly
 
 **Why Not Jest?**
 
@@ -333,13 +361,14 @@ Jest is mature and battle-tested, but:
 | **Full DDD** | Clean boundaries | Overkill for a small action |
 | **Mini DDD** | Clean boundaries, right-sized | Slightly more directories |
 
-**Decision:** Mini DDD provides the benefits of domain separation without the ceremony of full DDD. Six bounded contexts (domain, config, infrastructure, reporting, notification, application) map naturally to the action's pipeline stages.
+**Decision:** Mini DDD provides the benefits of domain separation without the ceremony of full DDD. Five bounded contexts (domain, config, infrastructure, presentation, application) map naturally to the action's pipeline stages.
 
 **Key Patterns Applied:**
 
 - **Anti-Corruption Layer** — `infrastructure/github/types.ts` defines `GitHubRepo` mirroring the API shape, preventing GitHub's schema from leaking into domain types
 - **Immutable Operations** — `addSnapshot()` returns a new `History` instead of mutating, making the data flow explicit and testable
-- **Shared Report Data** — `reporting/shared.ts` extracts common data preparation used by both Markdown and HTML reports, eliminating duplication
+- **Shared Report Data** — `presentation/shared.ts` extracts common data preparation used by both Markdown and HTML reports, eliminating duplication
+- **Infrastructure Cohesion** — Email notification lives under `infrastructure/notification/` alongside other side-effect modules (git, github, persistence), keeping all I/O in one layer
 
 ---
 
@@ -464,8 +493,7 @@ main branch
 │   ├── domain/
 │   ├── config/
 │   ├── infrastructure/
-│   ├── reporting/
-│   ├── notification/
+│   ├── presentation/
 │   └── application/
 └── README.md (project docs)
 
@@ -501,7 +529,13 @@ Users can set `max-history` to:
 **Implementation:** Immutable sliding window via `addSnapshot()`:
 
 ```typescript
-export function addSnapshot(history: History, snapshot: Snapshot, maxHistory: number): History {
+interface AddSnapshotParams {
+  history: History;
+  snapshot: Snapshot;
+  maxHistory: number;
+}
+
+export function addSnapshot({ history, snapshot, maxHistory }: AddSnapshotParams): History {
   const snapshots = [...history.snapshots, snapshot].slice(-maxHistory);
   return { snapshots };
 }
@@ -520,6 +554,7 @@ Pruning lives in the domain layer as a pure function, completely decoupled from 
 | **Unit Tests** | Pure functions | Delta computation, formatting, parsing, badge generation | None | Test business logic in isolation |
 | **Integration Tests** | Module interaction | API + filtering, report + i18n + charts | Minimal (external APIs only) | Test system components working together |
 | **Boundary Tests** | Side effects | Git worktree, persistence, email | Heavy (all external systems) | Test infrastructure layer contracts |
+| **Orchestrator Tests** | Full pipeline | Tracker happy path, error handling, email branches | Full mocking (all dependencies) | Test coordination logic and edge cases |
 
 ### Coverage Strategy
 
@@ -528,10 +563,10 @@ Pruning lives in the domain layer as a pure function, completely decoupled from 
 | Domain | ~100% | Pure functions, zero excuses |
 | Config | ~95% | Pure parsers + loader I/O edge cases |
 | Infrastructure | ~100% | Mocked boundaries, test all paths |
-| Reporting | ~97% | Template output assertions |
-| Notification | ~100% | Mocked SMTP, test all branches |
+| Presentation | ~98% | Template output assertions |
+| Application | ~100% | Mocked dependencies, test orchestration logic |
 
-**Current:** 98.09% statement coverage, 100% function coverage across 111 tests.
+**Current:** 98.65% statement coverage, 100% function coverage across 125 tests.
 
 ### Mocking Strategy
 
@@ -545,6 +580,8 @@ const mockGitHub = { rest: { repos: { listForAuthenticatedUser: mockFn } } };
 const mockFilterRepos = vi.fn();
 ```
 
+**Orchestrator Exception:** `tracker.ts` tests mock all imported modules because the orchestrator's job is coordination — the test verifies *that* modules are called correctly, not *how* they work internally.
+
 **Benefits:**
 - Tests remain valid when internal implementation changes
 - Real code paths exercised
@@ -552,15 +589,11 @@ const mockFilterRepos = vi.fn();
 
 ### Excluded from Coverage
 
-Files excluded from coverage thresholds (pure types, constants, or orchestration code):
+Files excluded from coverage thresholds (pure types, constants, or bootstrap code):
 
 - `src/index.ts` — Two-line bootstrap
-- `src/application/tracker.ts` — Orchestrator (would require mocking everything)
-- `src/domain/types.ts` — Pure type definitions
-- `src/config/types.ts` — Pure type definitions
-- `src/config/defaults.ts` — Static constants
-- `src/infrastructure/github/types.ts` — Anti-corruption layer types
-- `src/reporting/constants.ts` — Visual constants
+- `src/**/{types,defaults,constants}.ts` — Pure type definitions and static constants
+- `src/**/*.test.ts` — Test files themselves
 
 ---
 
@@ -665,7 +698,53 @@ Before adding any dependency:
 
 ---
 
+## Script Composition
+
+### Composable Pipeline
+
+All scripts build on each other through composition:
+
+```
+lint          biome check .                              Base verification (lint + format + imports)
+format        pnpm run lint --write                      Composes lint with auto-fix
+typecheck     tsc --noEmit                               Type checking
+check         pnpm run lint && pnpm run typecheck        Composes lint + typecheck
+test          vitest run                                 Run tests
+test:watch    vitest                                     Watch mode
+test:coverage vitest run --coverage                      Tests with V8 coverage
+validate      pnpm run check && pnpm run test:coverage && pnpm run build
+build         tsx esbuild.config.ts                      Bundle to dist/
+```
+
+**Composition Graph:**
+
+```
+validate
+├── check
+│   ├── lint (biome check)
+│   └── typecheck (tsc)
+├── test:coverage (vitest)
+└── build (esbuild)
+
+format
+└── lint --write (biome check --write)
+```
+
+### Git Hooks (Husky)
+
+- **pre-commit**: `pnpm run format && pnpm run check && pnpm run build && git add .`
+- **commit-msg**: `pnpm exec commitlint --edit $1`
+
+---
+
 ## CI/CD Pipeline
+
+### Workflow Configuration
+
+| Workflow | Trigger | Concurrency |
+|----------|---------|-------------|
+| **CI** | Push/PR to `main` | `ci-${{ github.ref }}` (cancel-in-progress) |
+| **Release** | Push to `main` | `release` (no cancel) |
 
 ### Validation Pipeline
 
@@ -676,15 +755,8 @@ pnpm run validate = check + test:coverage + build
 | Step | Tool | Purpose |
 |------|------|---------|
 | `check` | Biome + tsc | Lint, format, type-check |
-| `test:coverage` | Vitest + v8 | 111 tests, 98%+ coverage |
+| `test:coverage` | Vitest + v8 | 125 tests, 98%+ coverage |
 | `build` | esbuild | Bundle to `dist/index.js` |
-
-### Workflow Configuration
-
-| Workflow | Trigger | Concurrency |
-|----------|---------|-------------|
-| **CI** | Push/PR to `main` | `ci-${{ github.ref }}` (cancel-in-progress) |
-| **Release** | Push to `main` | `release` (no cancel) |
 
 ### Release Strategy
 

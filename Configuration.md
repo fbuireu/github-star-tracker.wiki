@@ -1,3 +1,5 @@
+Complete reference for all GitHub Star Tracker configuration options.
+
 ## Action Inputs
 
 ### `github-token` (Required)

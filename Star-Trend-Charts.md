@@ -1,5 +1,3 @@
-# Star Trend Charts
-
 GitHub Star Tracker generates interactive charts to visualize your repository star growth over time using [QuickChart.io](https://quickchart.io/).
 
 ## 📊 Chart Types

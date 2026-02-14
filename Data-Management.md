@@ -1,5 +1,3 @@
-# Data Management
-
 Complete guide to how GitHub Star Tracker stores, manages, and processes your star data.
 
 ## 📊 Data Overview

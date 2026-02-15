@@ -108,6 +108,24 @@ with:
 
 ## Core Options
 
+### `github-api-url`
+
+GitHub API base URL for GitHub Enterprise Server (GHES) instances.
+
+| Property | Value |
+|---|---|
+| **Type** | `string` |
+| **Default** | — (auto-detected on GHES runners via `GITHUB_API_URL`) |
+
+When running on a GHES runner, the action automatically detects the API URL from the `GITHUB_API_URL` environment variable. Only set this input if you need to override the auto-detected value or if you're running on a github.com runner targeting a GHES instance.
+
+```yaml
+with:
+  github-api-url: 'https://github.example.com/api/v3'
+```
+
+---
+
 ### `config-path`
 
 Path to the YAML configuration file (relative to repo root).

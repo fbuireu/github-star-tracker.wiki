@@ -1,168 +1,133 @@
-GitHub Star Tracker supports multiple languages for reports, charts, and email notifications.
-
-## Supported Languages
-
-| Code | Language | Native Name |
-| ---- | -------- | ----------- |
-| `en` | English  | English     |
-| `es` | Spanish  | Español     |
-| `ca` | Catalan  | Català      |
-| `it` | Italian  | Italiano    |
+GitHub Star Tracker supports multiple languages for all user-facing content: reports, charts, badges, emails, and forecasts.
 
 ---
 
-## Configuration
+## Supported Locales
 
-Set the locale in your workflow:
+| Code | Language | Example Badge |
+|---|---|---|
+| `en` | English (default) | `Total Stars` |
+| `es` | Spanish | `Estrellas Totales` |
+| `ca` | Catalan | `Estrelles Totals` |
+| `it` | Italian | `Stelle Totali` |
+
+---
+
+## Setting the Locale
+
+### Action Input
 
 ```yaml
 - uses: fbuireu/github-star-tracker@v1
   with:
-    github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-    locale: 'es' # Spanish
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    locale: 'es'
 ```
 
-Or in configuration file:
+### Config File
 
-```json
-{
-  "locale": "es",
-  "visibility": "all",
-  "includeCharts": true
-}
+```yaml
+# star-tracker.yml
+locale: es
 ```
 
 ---
 
 ## What Gets Localized
 
-### Report Sections
+| Content | Examples |
+|---|---|
+| **Markdown report** | Section titles, summary labels, trend indicators, footer |
+| **HTML email** | Same as Markdown, plus subject line |
+| **SVG badge** | Label text (`Total Stars` / `Estrellas Totales` / ...) |
+| **Charts** | Axis date labels (formatted via locale-aware `Date.toLocaleDateString`) |
+| **Forecast tables** | Method names, week labels, section titles |
+| **Stargazer section** | Section title, count text, "starred on" dates |
+| **Email subject** | Auto-generated localized subject line |
 
-All report headers and labels:
+### Localized Email Subjects
 
-**English (en):**
+| Locale | Example Subject |
+|---|---|
+| `en` | `GitHub Star Tracker Report: 523 (+15)` |
+| `es` | `Informe de estrellas de GitHub: 523 (+15)` |
+| `ca` | `Informe d'estrelles de GitHub: 523 (+15)` |
+| `it` | `Rapporto stelle GitHub: 523 (+15)` |
 
-```markdown
-# GitHub Stars Report
+---
 
-Total stars: 123
-Stars gained: 5
-Last updated: February 13, 2026
+## Translation Architecture
+
+Translations live in `src/i18n/` as flat JSON files:
+
+```
+src/i18n/
+├── en.json      # English translations
+├── es.json      # Spanish
+├── ca.json      # Catalan
+├── it.json      # Italian
+├── index.ts     # Loader, interpolation, validation
+└── types.ts     # Translations interface
 ```
 
-**Spanish (es):**
+### Translation Keys
 
-```markdown
-# Informe de estrellas de GitHub
+Each JSON file implements the `Translations` interface with these sections:
 
-Estrellas totales: 123
-Estrellas ganadas: 5
-Última actualización: 13 de febrero de 2026
-```
+| Section | Keys | Description |
+|---|---|---|
+| `badge` | `totalStars` | Badge label text |
+| `report` | `title`, `total`, `change`, `comparedTo`, `firstRun`, `repositories`, `stars`, `starsCount`, `trend`, `newRepositories`, `removedRepositories`, `removedRepoText`, `summary`, `starsGained`, `starsLost`, `netChange`, `starTrend`, `starHistory`, `topRepositories`, `byRepository`, `individualRepoCharts`, `badges.new` | Report sections and labels |
+| `email` | `subject`, `subjectLine`, `defaultFrom` | Email content |
+| `trends` | `up`, `down`, `stable` | Trend direction labels |
+| `footer` | `generated`, `madeBy` | Report footer |
+| `stargazers` | `sectionTitle`, `newStargazers`, `starredOn`, `noNewStargazers`, `stargazerCount` | Stargazer section |
+| `forecast` | `sectionTitle`, `predictedStars`, `week`, `linearRegression`, `weightedMovingAverage`, `aggregate`, `byRepository`, `insufficientData`, `method`, `predicted` | Forecast tables |
 
----
+### Interpolation
 
-### Chart Labels
-
-Chart titles and axis labels:
-
-**English:**
-
-- "Star Trend"
-- "Top Repositories"
-- "By Repository"
-
-**Spanish:**
-
-- "Tendencia de Estrellas"
-- "Principales Repositorios"
-- "Por Repositorio"
-
----
-
-### Date Formatting
-
-Dates are formatted per locale:
-
-| Locale | Format Example        |
-| ------ | --------------------- |
-| `en`   | February 13, 2026     |
-| `es`   | 13 de febrero de 2026 |
-| `ca`   | 13 de febrer de 2026  |
-| `it`   | 13 febbraio 2026      |
-
----
-
-### Email Subject Lines
-
-**Built-in email subject (auto-generated):**
-
-| Locale | Subject                                               |
-| ------ | ----------------------------------------------------- |
-| `en`   | GitHub Stars Report: 123 total stars                  |
-| `es`   | Informe de estrellas de GitHub: 123 estrellas totales |
-| `ca`   | Informe d'estrelles de GitHub: 123 estrelles totals   |
-| `it`   | Rapporto stelle GitHub: 123 stelle totali             |
-
----
-
-## Translation Keys
-
-### Report Labels
-
-| Key           | en                  | es                             | ca                            | it                     |
-| ------------- | ------------------- | ------------------------------ | ----------------------------- | ---------------------- |
-| `report`      | GitHub Stars Report | Informe de estrellas de GitHub | Informe d'estrelles de GitHub | Rapporto stelle GitHub |
-| `totalStars`  | Total stars         | Estrellas totales              | Estrelles totals              | Stelle totali          |
-| `starsGained` | Stars gained        | Estrellas ganadas              | Estrelles guanyades           | Stelle guadagnate      |
-| `starsLost`   | Stars lost          | Estrellas perdidas             | Estrelles perdudes            | Stelle perse           |
-| `lastUpdated` | Last updated        | Última actualización           | Última actualització          | Ultimo aggiornamento   |
-| `repository`  | Repository          | Repositorio                    | Repositori                    | Repository             |
-| `stars`       | Stars               | Estrellas                      | Estrelles                     | Stelle                 |
-
-### Chart Labels
-
-| Key               | en               | es                       | ca                     | it                    |
-| ----------------- | ---------------- | ------------------------ | ---------------------- | --------------------- |
-| `starTrend`       | Star Trend       | Tendencia de Estrellas   | Tendència d'Estrelles  | Tendenza Stelle       |
-| `starHistory`     | Star History     | Historial de Estrellas   | Historial d'Estrelles  | Storico Stelle        |
-| `topRepositories` | Top Repositories | Principales Repositorios | Principals Repositoris | Repository Principali |
-| `byRepository`    | By Repository    | Por Repositorio          | Per Repositori         | Per Repository        |
-
----
-
-## Adding New Languages
-
-Want to add a new language? Contribute by:
-
-1. Fork the repository
-2. Create translation file: `src/i18n/[locale].json`
-3. Add to `src/i18n/index.ts`
-4. Update type definitions
-5. Submit a pull request
-
-**Translation file structure:**
+Templates use `{placeholder}` syntax:
 
 ```json
 {
-  "report": "Translation",
-  "totalStars": "Translation",
-  "starsGained": "Translation",
-  "starsLost": "Translation",
-  "lastUpdated": "Translation",
-  "repository": "Translation",
-  "stars": "Translation",
-  "starTrend": "Translation",
-  "starHistory": "Translation",
-  "topRepositories": "Translation",
-  "byRepository": "Translation"
+  "comparedTo": "Compared to snapshot from {date}",
+  "starsCount": "{count} stars",
+  "week": "Week {n}"
 }
 ```
+
+The `interpolate()` function replaces placeholders with provided values at render time. Unknown placeholders are left as-is.
+
+---
+
+## Fallback Behavior
+
+If an invalid locale is provided:
+
+1. The action logs a warning: `Invalid locale "xx", falling back to "en"`
+2. English translations are used for the entire run
+3. The workflow does **not** fail
+
+---
+
+## Adding a New Locale
+
+To contribute a new language:
+
+1. Copy `src/i18n/en.json` to `src/i18n/{code}.json`
+2. Translate all values (keys stay in English)
+3. Keep `{placeholder}` tokens untranslated
+4. Add the import in `src/i18n/index.ts`
+5. Add the code to `LOCALES` in `src/config/defaults.ts`
+6. Add the code to `Locale` type in `src/config/types.ts`
+7. Run `pnpm run validate` to check everything passes
+
+See **[Contributing](https://github.com/fbuireu/github-star-tracker/blob/main/CONTRIBUTING.md)** for development setup.
 
 ---
 
 ## Next Steps
 
-- **[Configuration](Configuration)** — Locale configuration
-- **[Examples](Examples)** — Multi-language setups
-- [Contribute translations](https://github.com/fbuireu/github-star-tracker/blob/main/CONTRIBUTING.md)
+- **[Configuration](Configuration)** — `locale` setting
+- **[Email Notifications](Email-Notifications)** — Localized email subjects
+- **[Star Trend Charts](Star-Trend-Charts)** — Localized chart labels

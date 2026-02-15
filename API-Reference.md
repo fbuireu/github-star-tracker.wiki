@@ -57,6 +57,7 @@ All outputs are strings (GitHub Actions requirement). Available in subsequent wo
 |---|---|---|
 | `report` | `string` | Full Markdown report |
 | `report-html` | `string` | HTML report (for email) |
+| `report-csv` | `string` | CSV report (for data pipelines) |
 | `total-stars` | `string` | Total star count across all tracked repos |
 | `stars-changed` | `string` | Whether any counts changed: `true` or `false` |
 | `new-stars` | `string` | Number of stars gained since last run |
@@ -81,6 +82,7 @@ All outputs are strings (GitHub Actions requirement). Available in subsequent wo
     echo "Lost stars: ${{ steps.tracker.outputs.lost-stars }}"
     echo "Should notify: ${{ steps.tracker.outputs.should-notify }}"
     echo "New stargazers: ${{ steps.tracker.outputs.new-stargazers }}"
+    echo "CSV report: ${{ steps.tracker.outputs.report-csv }}"
 ```
 
 ### Conditional Steps
@@ -161,6 +163,26 @@ type StargazerMap = Record<string, string[]>;
 }
 ```
 
+### CSV Report (`stars-data.csv`)
+
+Machine-readable CSV with one row per tracked repository. Fields containing commas or double quotes are escaped per RFC 4180.
+
+**Columns:** `repository`, `owner`, `name`, `stars`, `previous`, `delta`, `status`
+
+- `status` is `active`, `new` (first time seen), or `removed` (no longer matched by filters)
+- `previous` is empty for new repos
+
+**Example:**
+
+```csv
+repository,owner,name,stars,previous,delta,status
+user/my-repo,user,my-repo,200,195,5,active
+user/new-project,user,new-project,3,,3,new
+user/archived,user,archived,50,55,-5,removed
+```
+
+---
+
 ### Badge (`stars-badge.svg`)
 
 Shields.io-style SVG badge. Dimensions computed from label/value text length.
@@ -193,6 +215,7 @@ Animated SVG files committed to the data branch:
 | `README.md` | Markdown report with charts | Yes |
 | `stars-data.json` | Historical snapshots | Yes |
 | `stars-badge.svg` | Star count badge | Yes |
+| `stars-data.csv` | CSV report with current star data | Yes |
 | `charts/star-history.svg` | Total star trend chart | After 2+ runs |
 | `charts/comparison.svg` | Top repos comparison | After 2+ runs (if multiple repos) |
 | `charts/forecast.svg` | Growth forecast | After 3+ runs |

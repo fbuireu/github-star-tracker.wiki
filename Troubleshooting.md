@@ -1,559 +1,271 @@
-Common issues and solutions for GitHub Star Tracker.
+Solutions for common issues with GitHub Star Tracker.
 
-## 🔑 Authentication Issues
+---
 
-### Error: `401 Unauthorized` or `403 Forbidden`
+## Authentication
 
-**Symptom:** Workflow fails with authentication error when listing repositories.
+### "Bad credentials" or 401 Error
 
-**Cause:** Using default `GITHUB_TOKEN` instead of Personal Access Token (PAT).
+**Cause:** Invalid or expired Personal Access Token.
 
-**Solution:**
+**Fix:**
+1. Generate a new token at **[GitHub Settings > Tokens](https://github.com/settings/tokens)**
+2. Ensure the token has `repo` scope (for private repos) or `public_repo` scope (public only)
+3. Update the secret in your repo: **Settings > Secrets and variables > Actions**
+4. Re-run the workflow
 
-1. Create a PAT with `repo` or `public_repo` scope
-2. Add it as `STAR_TRACKER_TOKEN` secret
-3. Use in workflow:
+### "Resource not accessible by integration"
+
+**Cause:** Using the default `GITHUB_TOKEN` instead of a Personal Access Token.
+
+**Fix:** The default `GITHUB_TOKEN` cannot list repositories across your account. You must create a Personal Access Token. See **[Personal Access Token (PAT)](<Personal-Access-Token-(PAT)>)**.
+
+### Token Works Locally but Fails in Actions
+
+**Cause:** The secret name in the workflow doesn't match the secret stored in the repo.
+
+**Fix:** Verify the secret name matches exactly:
+```yaml
+# In workflow
+github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+```
+Must match the secret name `GITHUB_STAR_TRACKER_TOKEN` in **Settings > Secrets**.
+
+---
+
+## Permissions
+
+### "Permission denied" or 403 on Push
+
+**Cause:** The workflow doesn't have write permission to push to the data branch.
+
+**Fix:** Add permissions to your workflow:
 
 ```yaml
-with:
-  github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
+permissions:
+  contents: write
 ```
 
-See **[Getting Started](Getting-Started)** for detailed PAT setup.
+### "refusing to allow a Personal Access Token to create or update workflow files"
+
+**Cause:** The token doesn't have the `workflow` scope, and the data branch somehow contains workflow files.
+
+**Fix:** This shouldn't happen with normal usage. If it does, delete the data branch and let the action recreate it:
+
+```bash
+git push origin --delete star-tracker-data
+```
 
 ---
 
-### Error: `Bad credentials`
+## Data Issues
 
-**Symptom:** `HttpError: Bad credentials` in workflow logs.
+### No Data After First Run
 
-**Cause:** PAT is expired, revoked, or incorrectly copied.
+**Expected behavior.** The first run creates the data branch and records initial star counts with `delta: 0`. Charts require 2+ runs, forecasts require 3+ runs.
 
-**Solution:**
+### Empty Report or Zero Stars
 
-1. Verify the secret value is correct (no extra spaces)
-2. Check PAT hasn't expired at [GitHub Settings → Tokens](https://github.com/settings/tokens)
-3. Generate a new token if needed
-4. Update the repository secret
+**Possible causes:**
+- Token doesn't have access to the repos you expect
+- All repos are filtered out by `visibility`, `min-stars`, `exclude-repos`, or other filters
+- Only forks/archived repos exist and `include-forks`/`include-archived` are `false`
+
+**Fix:** Check your filters. Try running with minimal config first:
+
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+```
+
+### Stale or Missing Data Branch
+
+**Fix:** Delete the branch and let the action recreate it:
+
+```bash
+git push origin --delete star-tracker-data
+```
+
+### Data Branch Shows in PR Comparisons
+
+**Cause:** Some Git tools show orphan branches in comparisons.
+
+**Fix:** This is cosmetic. The data branch has no common history with `main` and cannot be merged.
 
 ---
 
-### Error: `Resource not accessible by integration`
+## Charts
 
-**Symptom:** Cannot access private repositories.
+### No Charts Generated
 
-**Cause:** PAT missing `repo` scope.
+**Possible causes:**
+- First run (need 2+ snapshots for charts)
+- `include-charts: false`
+- Only 1 snapshot in history
 
-**Solution:**
+**Fix:** Wait for the second run, or trigger manually with `workflow_dispatch`.
 
-1. Go to [GitHub Settings → Tokens](https://github.com/settings/tokens)
-2. Find your token and click **Edit**
-3. Check ✅ `repo` scope
-4. Click **Update token**
-5. Copy the token (if regenerated) and update secret
+### No Forecast Chart
+
+**Cause:** Forecasts require at least 3 snapshots.
+
+**Fix:** Run the workflow 3+ times to accumulate enough data.
+
+### Charts Not Updating
+
+**Possible causes:**
+- No star changes detected (the action skips the commit)
+- Workflow failed silently
+
+**Fix:** Check the workflow run logs in **Actions** tab. If stars haven't changed, no commit is made — this is expected.
+
+### Broken Chart Images in README
+
+**Cause:** Using the wrong URL or branch name.
+
+**Fix:** Use the correct raw URL format:
+
+```markdown
+![Star History](https://raw.githubusercontent.com/YOUR_USER/YOUR_REPO/star-tracker-data/charts/star-history.svg)
+```
+
+Replace `star-tracker-data` with your `data-branch` value if customized.
 
 ---
 
-## 📧 Email Issues
+## Email
 
 ### Email Not Received
 
-**Check these in order:**
+**Checklist:**
+1. Check your spam/junk folder
+2. Verify SMTP credentials are correct
+3. For Gmail: ensure you're using an **app password** (not your account password) — requires 2FA enabled
+4. Check that `stars-changed` is `true` (no email sent if nothing changed, unless `send-on-no-changes: true`)
+5. Check the workflow run logs for email-related warnings
 
-1. **Secrets configured?**
+### "Invalid login" or SMTP Authentication Failed
 
-   ```yaml
-   # Verify all secrets exist in Settings → Secrets
-   EMAIL_FROM, EMAIL_PASSWORD, EMAIL_TO
-   ```
+**Common causes:**
+- Gmail: using account password instead of app password
+- Incorrect username or password
+- 2FA not enabled (required for Gmail app passwords)
 
-2. **Correct SMTP settings?**
+**Fix for Gmail:**
+1. Enable 2-factor authentication
+2. Go to **[App Passwords](https://myaccount.google.com/apppasswords)**
+3. Generate a new app password for "Mail"
+4. Use the 16-character generated password as `smtp-password`
 
-   ```yaml
-   smtp-host: smtp.gmail.com
-   smtp-port: '587' # Note: string, not number
-   ```
+### Email Sent When It Shouldn't Be
 
-3. **App password for Gmail?**
-   - Gmail requires app-specific password (not account password)
-   - See [Email Notifications → Gmail Setup](Email-Notifications#gmail)
+**Fix:** Add a condition to your email step:
 
-4. **Check spam folder**
-   - Search for "GitHub Star" or sender address
-   - Mark as "Not Spam" if found
+```yaml
+- name: Send email
+  if: steps.tracker.outputs.stars-changed == 'true'
+  uses: dawidd6/action-send-mail@v9
+```
 
-5. **Check workflow logs**
-   ```
-   Actions → Select run → View logs
-   Look for email-related errors
-   ```
+Or use `notification-threshold` with the built-in email to control frequency.
 
----
-
-### Error: `Invalid credentials`
-
-**Symptom:** Email step fails with authentication error.
-
-**Gmail users:**
-
-- **Must use app-specific password**, not account password
-- Enable 2FA first: [Google Account → Security](https://myaccount.google.com/security)
-- Generate app password: [App Passwords](https://myaccount.google.com/apppasswords)
-
-**Other providers:**
-
-- Verify username/password are correct
-- Check if account requires special app password
-
----
-
-### Email Sent But No Charts
-
-**Symptom:** Email received but charts are missing or broken.
-
-**Solution:**
-
-1. Verify charts are enabled:
-
-   ```yaml
-   with:
-     include-charts: true
-   ```
-
-2. Check sufficient data exists:
-   - Need at least **2 runs** for charts to appear
-   - First run has no historical data
-
-3. Check QuickChart accessibility:
-
-   ```yaml
-   - name: Test QuickChart
-     run: curl -I https://quickchart.io
-   ```
-
-4. Email client blocking images:
-   - Some email clients block external images by default
-   - Look for "Show images" or "Load images" option
-   - Add sender to safe senders list
-
----
-
-### Multiple Email Copies
-
-**Symptom:** Receiving duplicate emails on each run.
-
-**Causes:**
-
-- Multiple workflows running the action
-- Overlapping cron schedules
-- Workflow triggered multiple times
-
-**Solution:**
-
-1. Check for duplicate workflows:
-
-   ```bash
-   ls .github/workflows/*.yml
-   ```
-
-2. Review cron schedules:
-
-   ```yaml
-   on:
-     schedule:
-       - cron: '0 0 * * *' # Should appear only once
-   ```
-
-3. Add conditional email:
-   ```yaml
-   - name: Send email
-     if: steps.tracker.outputs.stars-changed == 'true'
-   ```
-
----
-
-## 📊 Chart Issues
-
-### Chart Not Displaying
-
-**Symptom:** Report shows no chart image.
+### Charts Missing in Email
 
 **Possible causes:**
+- `include-charts: false`
+- Less than 2 snapshots
+- Email client blocking external images (QuickChart.io URLs)
 
-1. **First run** (need 2+ data points)
-   - **Solution:** Wait for second run
-
-2. **Charts disabled**
-   - **Solution:** Set `include-charts: true`
-
-3. **Browser/email blocking images**
-   - **Solution:** Allow external images, check browser console
-
-4. **Invalid chart data**
-   - **Solution:** Check workflow logs for chart generation errors
+**Fix:** Click "Show images" or "Load remote content" in your email client.
 
 ---
 
-### Chart Shows Wrong Dates
+## Workflow
 
-**Symptom:** Chart dates are in wrong language or format.
+### Workflow Doesn't Run on Schedule
 
-**Solution:**
+**Possible causes:**
+- GitHub Actions disables scheduled workflows after 60 days of repo inactivity
+- Cron syntax error
+- Workflow file is not on the default branch
 
-Set correct locale:
+**Fix:**
+- Push a commit or manually trigger the workflow to re-enable it
+- Validate cron syntax at [crontab.guru](https://crontab.guru)
+- Ensure the workflow file is in `.github/workflows/` on your default branch
+
+### Workflow Runs but Nothing Happens
+
+**Possible causes:**
+- No star changes detected (expected — no commit is made)
+- All repos filtered out
+
+**Fix:** Check the workflow run logs. The action logs which repos are tracked and any filtering that occurred.
+
+### "Resource not accessible" for Forked Repos
+
+**Cause:** Your PAT only has `public_repo` scope but is trying to access private forks.
+
+**Fix:** Use `repo` scope on the PAT if you need access to private repositories.
+
+---
+
+## Configuration
+
+### Config File Not Found
+
+**Cause:** Wrong path or the file doesn't exist.
+
+**Fix:** The default path is `star-tracker.yml` at the repo root. If using a custom path:
 
 ```yaml
 with:
-  locale: 'es' # or 'en', 'ca', 'it'
+  config-path: '.github/star-tracker.yml'
+```
+
+Ensure the file exists at that path on the branch where the workflow runs.
+
+### Config File Ignored
+
+**Cause:** Action inputs take precedence over config file values.
+
+**Fix:** If you set an option in both the workflow and the config file, the workflow value wins. Remove the workflow input to let the config file value apply.
+
+See **[Configuration > Precedence](Configuration)**.
+
+### Invalid Locale Warning
+
+**Cause:** Unsupported locale value.
+
+**Fix:** Use one of: `en`, `es`, `ca`, `it`. The action falls back to `en` with a warning.
+
+### Regex Pattern Not Matching
+
+**Cause:** Regex patterns in `exclude-repos` must be wrapped in `/`:
+
+```yaml
+# Correct
+exclude-repos: '/^test-.*/'
+
+# Incorrect — treated as literal string
+exclude-repos: '^test-.*'
 ```
 
 ---
 
-### Chart URL Too Long
+## Getting Help
 
-**Symptom:** Chart not loading due to URL length.
+If your issue isn't covered here:
 
-**Cause:** Very large datasets exceeding URL limits.
-
-**Solution:**
-
-- Action automatically limits to 30 data points
-- This should prevent URL overflow
-- If issue persists, [report a bug](https://github.com/fbuireu/github-star-tracker/issues/new?template=bug_report.yml)
+1. Check the **[workflow run logs](https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/viewing-workflow-run-history)** for detailed error messages
+2. Open an issue at **[github-star-tracker/issues](https://github.com/fbuireu/github-star-tracker/issues)**
+3. Include: workflow file, error logs, and expected vs actual behavior
 
 ---
 
-## 📁 Data Branch Issues
+## Next Steps
 
-### Branch Not Created
-
-**Symptom:** No `star-tracker-data` branch after workflow runs.
-
-**Solution:**
-
-1. Check workflow completed successfully:
-
-   ```
-   Actions → Select run → Verify green checkmark
-   ```
-
-2. Verify PAT has repo access:
-
-   ```yaml
-   github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-   ```
-
-3. Check branch permissions:
-   - **Settings → Branches**
-   - Ensure no branch protection rules prevent creation
-
-4. Manual branch creation (workaround):
-   ```bash
-   git checkout --orphan star-tracker-data
-   git rm -rf .
-   echo "# Star Tracker Data" > README.md
-   git add README.md
-   git commit -m "Initialize data branch"
-   git push origin star-tracker-data
-   ```
-
----
-
-### Branch Not Updating
-
-**Symptom:** Data branch exists but not updated after workflow runs.
-
-**Solution:**
-
-1. Check workflow logs for errors:
-
-   ```
-   Actions → Latest run → View logs → Push to data branch step
-   ```
-
-2. Verify git configuration:
-
-   ```yaml
-   # Action should set these automatically
-   git config user.name "github-actions[bot]"
-   git config user.email "github-actions[bot]@users.noreply.github.com"
-   ```
-
-3. Check for conflicts:
-
-   ```bash
-   git checkout star-tracker-data
-   git status
-   ```
-
-4. Reset branch (if corrupted):
-   ```bash
-   git checkout main
-   git branch -D star-tracker-data
-   git push origin --delete star-tracker-data
-   # Let workflow recreate it
-   ```
-
----
-
-### Cannot View Data Branch
-
-**Symptom:** 404 error when accessing branch URL.
-
-**Solution:**
-
-1. Check branch exists:
-
-   ```
-   Repository → Branches → Look for "star-tracker-data"
-   ```
-
-2. Verify URL format:
-
-   ```
-   https://github.com/USERNAME/REPO/tree/star-tracker-data
-   ```
-
-3. Check repository visibility:
-   - **Private repo:** Must be logged in with access
-   - **Public repo:** Anyone can view
-
----
-
-## 🔧 Workflow Issues
-
-### Workflow Not Running on Schedule
-
-**Symptom:** Scheduled runs not triggering.
-
-**Possible causes:**
-
-1. **Repository inactive**
-   - GitHub disables scheduled workflows after 60 days of no activity
-   - **Solution:** Make a commit or manually trigger workflow
-
-2. **Wrong cron syntax**
-
-   ```yaml
-   on:
-     schedule:
-       - cron: '0 0 * * *' # Valid: Daily at midnight
-       - cron: '60 0 * * *' # INVALID: Hour can't be 60
-   ```
-
-   - **Solution:** Validate at [Crontab Guru](https://crontab.guru/)
-
-3. **Workflow file in wrong location**
-   - **Solution:** Must be in `.github/workflows/` directory
-
-4. **Default branch issues**
-   - Scheduled workflows only run on default branch
-   - **Solution:** Verify workflow file is on `main` or default branch
-
----
-
-### Workflow Fails Immediately
-
-**Symptom:** Workflow fails in first step.
-
-**Common errors:**
-
-1. **Missing secrets**
-
-   ```
-   Error: Input required and not supplied: github-token
-   ```
-
-   - **Solution:** Add `STAR_TRACKER_TOKEN` secret
-
-2. **Invalid configuration**
-
-   ```
-   Error: Invalid visibility value
-   ```
-
-   - **Solution:** Use `all`, `public`, or `private`
-
-3. **Syntax errors**
-   ```
-   Error: Invalid workflow file
-   ```
-
-   - **Solution:** Validate YAML syntax at [YAML Lint](http://www.yamllint.com/)
-
----
-
-### Very Slow Workflow
-
-**Symptom:** Workflow takes 5+ minutes to complete.
-
-**Causes:**
-
-- Many repositories (100+)
-- Large historical data
-- Network latency to GitHub API
-
-**Optimizations:**
-
-1. **Filter by visibility:**
-
-   ```yaml
-   with:
-     visibility: 'public' # Only track public repos
-   ```
-
-2. **Disable charts:**
-
-   ```yaml
-   with:
-     include-charts: false
-   ```
-
-3. **Reduce email frequency:**
-   ```yaml
-   on:
-     schedule:
-       - cron: '0 0 * * 1' # Weekly instead of daily
-   ```
-
----
-
-## 📊 Data Issues
-
-### Wrong Star Counts
-
-**Symptom:** Star counts don't match repository pages.
-
-**Possible causes:**
-
-1. **Cached data**
-   - GitHub API may cache results
-   - **Solution:** Wait 5-10 minutes and re-run
-
-2. **Private repositories**
-   - PAT may not have access
-   - **Solution:** Verify PAT has `repo` scope
-
-3. **Archived repositories**
-   - Stars don't update on archived repos
-   - **Solution:** This is expected behavior
-
----
-
-### Missing Repositories
-
-**Symptom:** Some repositories not appearing in report.
-
-**Solution:**
-
-1. Check visibility filter:
-
-   ```yaml
-   with:
-     visibility: 'all' # Include both public and private
-   ```
-
-2. Verify PAT scopes:
-   - `repo` — Access to private repos
-   - `public_repo` — Access to public repos only
-
-3. Check repository ownership:
-   - Action only tracks repositories you **own**
-   - Repositories you've starred or contributed to are **not included**
-
----
-
-### Historical Data Lost
-
-**Symptom:** `stars-data.json` missing or incomplete.
-
-**Possible causes:**
-
-1. **Data branch force-pushed**
-   - Someone manually modified branch
-   - **Solution:** Recover from git history or start fresh
-
-2. **Workflow error during commit**
-   - Check workflow logs
-   - **Solution:** Re-run workflow
-
-3. **Manual file deletion**
-   - **Solution:** File will be recreated on next run
-
----
-
-## 🌍 Localization Issues
-
-### Wrong Language in Reports
-
-**Symptom:** Reports in wrong language.
-
-**Solution:**
-
-Set locale explicitly:
-
-```yaml
-with:
-  locale: 'es' # Spanish
-```
-
-**Available:**
-
-- `en` — English
-- `es` — Spanish
-- `ca` — Catalan
-- `it` — Italian
-
----
-
-### Dates Not Localized
-
-**Symptom:** Dates still in English despite locale setting.
-
-**Cause:** Date formatting uses basic locale support.
-
-**Expected behavior:**
-
-- Format changes (e.g., `13/02/2026` vs `02/13/2026`)
-- Month names localized
-- This is working as designed
-
----
-
-## 🐛 Reporting Bugs
-
-If you've tried everything and still have issues:
-
-1. **Check existing issues:** [GitHub Issues](https://github.com/fbuireu/github-star-tracker/issues)
-
-2. **Gather information:**
-   - Workflow file (sanitized, no secrets)
-   - Error messages from logs
-   - Action version used
-   - Steps to reproduce
-
-3. **Report bug:** [New Bug Report](https://github.com/fbuireu/github-star-tracker/issues/new?template=bug_report.yml)
-
----
-
-## 📚 Additional Help
-
-- **[Configuration](Configuration)** — Review all settings
-- **[Getting Started](Getting-Started)** — Setup guide
-- **[API Reference](API-Reference)** — Technical details
+- **[Configuration](Configuration)** — All available options
+- **[Known Limitations](Known-Limitations)** — Current constraints
 - **[Examples](Examples)** — Working configurations
-
----
-
-## 💡 Common Solutions Quick Reference
-
-| Problem                | Quick Fix                                |
-| ---------------------- | ---------------------------------------- |
-| 401/403 error          | Use PAT, not `GITHUB_TOKEN`              |
-| No email               | Check secrets, use app password (Gmail)  |
-| No charts              | Need 2+ runs, set `include-charts: true` |
-| Branch not created     | Check PAT permissions                    |
-| Wrong locale           | Set `locale: 'xx'` explicitly            |
-| Workflow not scheduled | Re-enable in Actions tab                 |
-| Missing repos          | Check `visibility` and PAT scopes        |
-| Slow workflow          | Filter by visibility, disable charts     |

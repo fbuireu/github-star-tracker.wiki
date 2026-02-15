@@ -278,6 +278,17 @@ Produces GitHub Flavored Markdown with:
 
 Self-contained HTML with inline CSS for email compatibility. Uses QuickChart.io URLs for chart images (since SVGs with CSS animations aren't supported in email clients). No `<details>` elements (not supported in email).
 
+### CSV Report
+
+**File:** `src/presentation/csv.ts` > `generateCsvReport()`
+
+Machine-readable CSV with one row per tracked repository. Columns: `repository`, `owner`, `name`, `stars`, `previous`, `delta`, `status`. Fields containing commas or double quotes are escaped per RFC 4180.
+
+- `status` is `active`, `new` (first time seen), or `removed` (no longer matched by filters)
+- `previous` is empty for new repos
+
+Available as both a file on the data branch (`stars-data.csv`) and an action output (`report-csv`).
+
 ### SVG Charts
 
 **File:** `src/presentation/svg-chart.ts`
@@ -318,6 +329,7 @@ Creates a Shields.io-style SVG badge with the localized "Total Stars" label and 
 | `writeHistory()` | `stars-data.json` |
 | `writeReport()` | `README.md` |
 | `writeBadge()` | `stars-badge.svg` |
+| `writeCsv()` | `stars-data.csv` |
 | `writeChart()` | `charts/{filename}` |
 | `writeStargazers()` | `stargazers.json` |
 
@@ -344,6 +356,7 @@ Idempotent: no empty commits if data hasn't changed.
 |---|---|
 | `report` | Full Markdown report |
 | `report-html` | HTML report (for email) |
+| `report-csv` | CSV report (for data pipelines) |
 | `total-stars` | Total star count |
 | `stars-changed` | Whether any counts changed (`true`/`false`) |
 | `new-stars` | Stars gained since last run |
@@ -411,12 +424,13 @@ src/
 │   ├── notification/
 │   │   └── email.ts                  # getEmailConfig(), sendEmail()
 │   └── persistence/
-│       └── storage.ts                # read/write History, Report, Badge, Chart, Stargazers; commitAndPush()
+│       └── storage.ts                # read/write History, Report, Badge, CSV, Chart, Stargazers; commitAndPush()
 └── presentation/
     ├── constants.ts                  # COLORS, CHART, BADGE, SVG_CHART, THRESHOLDS
     ├── shared.ts                     # prepareReportData()
     ├── markdown.ts                   # generateMarkdownReport()
     ├── html.ts                       # generateHtmlReport()
+    ├── csv.ts                        # generateCsvReport()
     ├── chart.ts                      # generateChartUrl() (QuickChart for HTML emails)
     ├── svg-chart.ts                  # generateSvgChart() (animated SVGs for data branch)
     ├── badge.ts                      # generateBadge()

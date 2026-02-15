@@ -14,6 +14,7 @@ Complete reference for all inputs, outputs, and data formats.
 
 | Input | Type | Default | Description |
 |---|---|---|---|
+| `github-api-url` | `string` | — | GitHub API base URL for GHES (auto-detected on GHES runners) |
 | `config-path` | `string` | `star-tracker.yml` | Path to YAML config file (relative to repo root) |
 | `visibility` | `string` | `all` | Repo visibility filter: `public`, `private`, `all`, or `owned` |
 | `locale` | `string` | `en` | Report language: `en`, `es`, `ca`, `it` |

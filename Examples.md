@@ -395,6 +395,25 @@ notification_threshold: auto
     send-on-no-changes: false
 ```
 
+### Export CSV Report
+
+```yaml
+- name: Track stars
+  id: tracker
+  uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+
+- name: Save CSV report
+  run: echo "${{ steps.tracker.outputs.report-csv }}" > star-data.csv
+
+- name: Upload CSV
+  uses: actions/upload-artifact@v4
+  with:
+    name: star-data-csv
+    path: star-data.csv
+```
+
 ### Save Report as Artifact
 
 ```yaml
@@ -431,6 +450,7 @@ notification_threshold: auto
     echo "Lost stars: ${{ steps.tracker.outputs.lost-stars }}"
     echo "Should notify: ${{ steps.tracker.outputs.should-notify }}"
     echo "New stargazers: ${{ steps.tracker.outputs.new-stargazers }}"
+    echo "CSV report: ${{ steps.tracker.outputs.report-csv }}"
 ```
 
 ---

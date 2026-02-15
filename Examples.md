@@ -107,6 +107,44 @@ Excludes repos where you're a collaborator:
 
 ---
 
+## GitHub Enterprise Server (GHES)
+
+### Explicit API URL
+
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GHES_TOKEN }}
+    github-api-url: 'https://github.example.com/api/v3'
+```
+
+### Auto-detected on GHES Runner
+
+When the workflow runs on a GHES runner, the API URL is auto-detected from the `GITHUB_API_URL` environment variable — no extra input needed:
+
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+```
+
+### GHES with Email Notifications
+
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GHES_TOKEN }}
+    github-api-url: 'https://github.example.com/api/v3'
+    smtp-host: smtp.example.com
+    smtp-port: '587'
+    smtp-username: ${{ secrets.EMAIL_FROM }}
+    smtp-password: ${{ secrets.EMAIL_PASSWORD }}
+    email-from: ${{ secrets.EMAIL_FROM }}
+    email-to: ${{ secrets.EMAIL_TO }}
+```
+
+---
+
 ## Email Examples
 
 ### Built-in Email (Gmail)

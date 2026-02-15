@@ -1,307 +1,179 @@
-Real-world configuration examples for GitHub Star Tracker.
+Real-world workflow configurations for common use cases.
 
-## 🚀 Basic Examples
+---
+
+## Basic Examples
 
 ### Minimal Setup
 
-Track all repositories with default settings:
-
 ```yaml
 name: Track Stars
-
-on:
-  schedule:
-    - cron: '0 0 * * *' # Daily at midnight
-  workflow_dispatch:
-
-jobs:
-  track:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: fbuireu/github-star-tracker@v1
-        with:
-          github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-```
-> [!NOTE]
-> `STAR_TRACKER_TOKEN` must be a [Personal Access Token](https://github.com/settings/tokens) with `repo` or `public_repo` scope. The default `GITHUB_TOKEN` is not sufficient.
-
-**What it does:**
-
-- Tracks all repositories (public and private)
-- Generates reports with animated SVG charts
-- Saves to `star-tracker-data` branch
-- Uses English locale
-- No email notifications
-
----
-
-### Public Repositories Only
-
-Track only your public repositories:
-
-```yaml
-name: Track Public Stars
-
-on:
-  schedule:
-    - cron: '0 3 * * *' # Daily at 3 AM UTC
-  workflow_dispatch:
-
-jobs:
-  track:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: fbuireu/github-star-tracker@v1
-        with:
-          github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-          visibility: 'public'
-```
-
-**Use case:** Track open-source projects only.
-
----
-
-### With Custom Locale
-
-Generate reports in Spanish:
-
-```yaml
-name: Seguimiento de Estrellas
-
 on:
   schedule:
     - cron: '0 0 * * *'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   track:
     runs-on: ubuntu-latest
     steps:
       - uses: fbuireu/github-star-tracker@v1
         with:
-          github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-          locale: 'es'
+          github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
 ```
 
-**Languages available:**
+### Public Repositories Only
 
-- `en` — English
-- `es` — Spanish
-- `ca` — Catalan
-- `it` — Italian
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    visibility: 'public'
+```
+
+### Only Repos You Own
+
+Excludes repos where you're a collaborator:
+
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    visibility: 'owned'
+```
+
+### Spanish Reports with Charts
+
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    locale: 'es'
+    include-charts: true
+```
 
 ---
 
-## 📧 Email Examples
+## Filtering Examples
+
+### Filter by Minimum Stars
+
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    min-stars: '10'
+```
+
+### Exclude Specific Repos
+
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    exclude-repos: 'archived-repo,test-project'
+```
+
+### Exclude by Regex Pattern
+
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    exclude-repos: '/^test-.*/, /^demo-.*/, old-project'
+```
+
+### Track Specific Repos Only
+
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    only-repos: 'my-awesome-project,another-repo'
+```
+
+### Include Archived and Forks
+
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    include-archived: true
+    include-forks: true
+```
+
+---
+
+## Email Examples
 
 ### Built-in Email (Gmail)
 
 ```yaml
-name: Track Stars with Email
-
-on:
-  schedule:
-    - cron: '0 9 * * 1' # Monday at 9 AM
-  workflow_dispatch:
-
-jobs:
-  track:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: fbuireu/github-star-tracker@v1
-        with:
-          github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-          include-charts: true
-          smtp-host: 'smtp.gmail.com'
-          smtp-port: '587'
-          smtp-username: ${{ secrets.EMAIL_FROM }}
-          smtp-password: ${{ secrets.EMAIL_PASSWORD }}
-          email-from: ${{ secrets.EMAIL_FROM }}
-          email-to: ${{ secrets.EMAIL_TO }}
-```
-
-**Required secrets:**
-
-- `STAR_TRACKER_TOKEN` — PAT with repo access
-- `EMAIL_FROM` — Gmail address
-- `EMAIL_PASSWORD` — App-specific password
-- `EMAIL_TO` — Recipient(s)
-
----
-
-### External Email Action (Recommended)
-
-```yaml
-name: Track Stars with External Email
-
-on:
-  schedule:
-    - cron: '0 0 * * *'
-  workflow_dispatch:
-
-jobs:
-  track:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Track stars
-        id: tracker
-        uses: fbuireu/github-star-tracker@v1
-        with:
-          github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-          include-charts: true
-
-      - name: Send email
-        if: steps.tracker.outputs.stars-changed == 'true'
-        uses: dawidd6/action-send-mail@v9
-        with:
-          server_address: smtp.gmail.com
-          server_port: 587
-          username: ${{ secrets.EMAIL_FROM }}
-          password: ${{ secrets.EMAIL_PASSWORD }}
-          subject: '⭐ Star Update: ${{ steps.tracker.outputs.total-stars }} total (+${{ steps.tracker.outputs.new-stars }})'
-          to: ${{ secrets.EMAIL_TO }}
-          from: GitHub Star Tracker
-          html_body: ${{ steps.tracker.outputs.report-html }}
-```
-
-**Benefits:**
-
-- Only send emails when stars change
-- Custom subject line with star counts
-- Better reliability
-
----
-
-### Multiple Recipients
-
-Send to multiple email addresses:
-
-```yaml
 - uses: fbuireu/github-star-tracker@v1
   with:
-    github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-    smtp-host: 'smtp.gmail.com'
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    smtp-host: smtp.gmail.com
     smtp-port: '587'
     smtp-username: ${{ secrets.EMAIL_FROM }}
     smtp-password: ${{ secrets.EMAIL_PASSWORD }}
     email-from: ${{ secrets.EMAIL_FROM }}
-    email-to: 'user1@example.com,user2@example.com,team@company.com'
+    email-to: ${{ secrets.EMAIL_TO }}
 ```
 
-**Alternative using secrets:**
+### External Email with Threshold
 
 ```yaml
-email-to: ${{ secrets.EMAIL_RECIPIENTS }}
+- name: Track stars
+  id: tracker
+  uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    notification-threshold: '5'
+
+- name: Send email when threshold reached
+  if: steps.tracker.outputs.should-notify == 'true'
+  uses: dawidd6/action-send-mail@v9
+  with:
+    server_address: smtp.gmail.com
+    server_port: 587
+    username: ${{ secrets.EMAIL_FROM }}
+    password: ${{ secrets.EMAIL_PASSWORD }}
+    subject: '⭐ Stars changed: ${{ steps.tracker.outputs.total-stars }} total'
+    to: ${{ secrets.EMAIL_TO }}
+    from: GitHub Star Tracker
+    html_body: ${{ steps.tracker.outputs.report-html }}
 ```
 
-Where `EMAIL_RECIPIENTS` secret contains:
-
-```
-user1@example.com,user2@example.com,team@company.com
-```
-
----
-
-## 📊 Chart Examples
-
-### How Charts Work
-
-GitHub Star Tracker generates two types of charts:
-
-- **Animated SVG charts** — Committed to the `charts/` directory on the data branch. Used in the Markdown report and embeddable in your README. Feature a smooth line-draw animation and staggered point fade-in.
-- **QuickChart.io URLs** — Used in HTML email reports (email clients don't support CSS animations). Also used for comparison, per-repo, and forecast charts.
-
-> [!NOTE]
-> The aggregate star history chart on the data branch is a self-contained SVG file with no external dependencies. It will render even if QuickChart.io is unavailable.
-
----
-
-### Charts Disabled
-
-Generate text-only reports:
+### Adaptive Notification Threshold
 
 ```yaml
 - uses: fbuireu/github-star-tracker@v1
   with:
-    github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-    include-charts: false
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    notification-threshold: 'auto'
+    smtp-host: smtp.gmail.com
+    smtp-port: '587'
+    smtp-username: ${{ secrets.EMAIL_FROM }}
+    smtp-password: ${{ secrets.EMAIL_PASSWORD }}
+    email-from: ${{ secrets.EMAIL_FROM }}
+    email-to: ${{ secrets.EMAIL_TO }}
 ```
-
-**Use cases:**
-
-- Faster workflow execution
-- Smaller email size
-- Only need JSON data
 
 ---
 
-### Charts with Email
+## Notification Examples
+
+### Slack Notification
 
 ```yaml
 - name: Track stars
   id: tracker
   uses: fbuireu/github-star-tracker@v1
   with:
-    github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-    include-charts: true
-    locale: 'en'
-
-- name: Send email with charts
-  uses: dawidd6/action-send-mail@v9
-  with:
-    server_address: smtp.gmail.com
-    server_port: 587
-    username: ${{ secrets.EMAIL_FROM }}
-    password: ${{ secrets.EMAIL_PASSWORD }}
-    subject: 📊 Star Report with Charts
-    to: ${{ secrets.EMAIL_TO }}
-    from: Star Tracker
-    html_body: ${{ steps.tracker.outputs.report-html }}
-```
-
-**Result:** HTML email with embedded chart images (via QuickChart.io). The data branch Markdown report uses the animated SVG chart instead.
-
----
-
-## 🎯 Advanced Examples
-
-### Conditional Email on Significant Changes
-
-Only send email if 10+ stars gained:
-
-```yaml
-- name: Track stars
-  id: tracker
-  uses: fbuireu/github-star-tracker@v1
-  with:
-    github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-
-- name: Send email for big changes
-  if: steps.tracker.outputs.new-stars >= 10
-  uses: dawidd6/action-send-mail@v9
-  with:
-    server_address: smtp.gmail.com
-    server_port: 587
-    username: ${{ secrets.EMAIL_FROM }}
-    password: ${{ secrets.EMAIL_PASSWORD }}
-    subject: '🎉 Big milestone: +${{ steps.tracker.outputs.new-stars }} stars!'
-    to: ${{ secrets.EMAIL_TO }}
-    from: Star Tracker
-    html_body: ${{ steps.tracker.outputs.report-html }}
-```
-
----
-
-### Post to Slack
-
-Send notifications to Slack when stars change:
-
-```yaml
-- name: Track stars
-  id: tracker
-  uses: fbuireu/github-star-tracker@v1
-  with:
-    github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
 
 - name: Post to Slack
   if: steps.tracker.outputs.stars-changed == 'true'
@@ -309,355 +181,209 @@ Send notifications to Slack when stars change:
   with:
     payload: |
       {
-        "text": "⭐ GitHub Stars Update",
-        "blocks": [
-          {
-            "type": "section",
-            "text": {
-              "type": "mrkdwn",
-              "text": "*Total Stars:* ${{ steps.tracker.outputs.total-stars }}\n*Change:* +${{ steps.tracker.outputs.new-stars }}"
-            }
-          },
-          {
-            "type": "actions",
-            "elements": [
-              {
-                "type": "button",
-                "text": {
-                  "type": "plain_text",
-                  "text": "View Report"
-                },
-                "url": "https://github.com/${{ github.repository }}/tree/star-tracker-data"
-              }
-            ]
-          }
-        ]
+        "text": "⭐ Stars changed! Total: ${{ steps.tracker.outputs.total-stars }} (+${{ steps.tracker.outputs.new-stars }})"
       }
   env:
     SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
 ```
 
----
-
-### Save Report as Artifact
-
-Archive the report for later download:
+### Create Issue on Star Loss
 
 ```yaml
 - name: Track stars
   id: tracker
   uses: fbuireu/github-star-tracker@v1
   with:
-    github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-
-- name: Save report
-  run: |
-    echo "${{ steps.tracker.outputs.report }}" > star-report.md
-    echo "${{ steps.tracker.outputs.report-html }}" > star-report.html
-
-- name: Upload artifact
-  uses: actions/upload-artifact@v4
-  with:
-    name: star-reports
-    path: |
-      star-report.md
-      star-report.html
-```
-
-**Access:** Go to workflow run → Artifacts → Download.
-
----
-
-### Create GitHub Issue on Star Loss
-
-Automatically create an issue when stars decrease:
-
-```yaml
-- name: Track stars
-  id: tracker
-  uses: fbuireu/github-star-tracker@v1
-  with:
-    github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
 
 - name: Create issue on star loss
   if: steps.tracker.outputs.lost-stars > 0
   uses: actions/github-script@v7
   with:
     script: |
-      github.rest.issues.create({
+      await github.rest.issues.create({
         owner: context.repo.owner,
         repo: context.repo.repo,
-        title: `⚠️ Lost ${context.payload.steps.tracker.outputs.lost-stars} stars`,
-        body: `We lost **${context.payload.steps.tracker.outputs.lost-stars}** stars since the last check.\n\nCurrent total: **${context.payload.steps.tracker.outputs.total-stars}** stars.\n\n[View detailed report](https://github.com/${context.repo.owner}/${context.repo.repo}/tree/star-tracker-data)`,
-        labels: ['analytics', 'star-tracking']
-      })
+        title: `⚠️ Lost ${{ steps.tracker.outputs.lost-stars }} stars`,
+        body: `Total stars: ${{ steps.tracker.outputs.total-stars }}\nLost: ${{ steps.tracker.outputs.lost-stars }}`
+      });
 ```
 
 ---
 
-### Custom Schedule Examples
+## Stargazer Tracking
 
-#### Weekly (Monday at 9 AM)
-
-```yaml
-on:
-  schedule:
-    - cron: '0 9 * * 1'
-  workflow_dispatch:
-```
-
-#### Twice Daily (8 AM and 8 PM)
-
-```yaml
-on:
-  schedule:
-    - cron: '0 8,20 * * *'
-  workflow_dispatch:
-```
-
-#### First Day of Month
-
-```yaml
-on:
-  schedule:
-    - cron: '0 0 1 * *'
-  workflow_dispatch:
-```
-
-#### Every 6 Hours
-
-```yaml
-on:
-  schedule:
-    - cron: '0 */6 * * *'
-  workflow_dispatch:
-```
-
-**Tip:** Use [Crontab Guru](https://crontab.guru/) to test cron expressions.
-
----
-
-## 🔧 Configuration File Examples
-
-### Using External Config File
-
-**`.github/workflows/star-tracker.yml`:**
+### Track Who Starred Your Repos
 
 ```yaml
 - uses: fbuireu/github-star-tracker@v1
   with:
-    github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-    config-path: '.github/star-config.json'
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    track-stargazers: true
 ```
 
-**`.github/star-config.json`:**
+New stargazers appear in reports with avatar, profile link, and starred date.
 
-```json
-{
-  "visibility": "public",
-  "locale": "es",
-  "includeCharts": true
-}
-```
-
----
-
-### Multiple Configurations
-
-Track different repository sets separately:
-
-**Track public repos daily:**
-
-```yaml
-name: Track Public Repos
-
-on:
-  schedule:
-    - cron: '0 0 * * *'
-
-jobs:
-  track-public:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: fbuireu/github-star-tracker@v1
-        with:
-          github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-          visibility: 'public'
-          locale: 'en'
-```
-
-**Track private repos weekly:**
-
-```yaml
-name: Track Private Repos
-
-on:
-  schedule:
-    - cron: '0 0 * * 1'
-
-jobs:
-  track-private:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: fbuireu/github-star-tracker@v1
-        with:
-          github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-          visibility: 'private'
-          locale: 'en'
-```
-
-> ⚠️ **Note:** Both will use the same `star-tracker-data` branch, potentially overwriting each other's data.
-
----
-
-## 🌍 Multi-Language Setup
-
-### Team with Different Languages
-
-Send different language reports to different teams:
-
-```yaml
-- name: Track stars (English)
-  id: tracker-en
-  uses: fbuireu/github-star-tracker@v1
-  with:
-    github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-    locale: 'en'
-
-- name: Email English team
-  uses: dawidd6/action-send-mail@v9
-  with:
-    server_address: smtp.gmail.com
-    server_port: 587
-    username: ${{ secrets.EMAIL_FROM }}
-    password: ${{ secrets.EMAIL_PASSWORD }}
-    subject: 'Star Report (English)'
-    to: team-en@company.com
-    from: Star Tracker
-    html_body: ${{ steps.tracker-en.outputs.report-html }}
-
-- name: Track stars (Spanish)
-  id: tracker-es
-  uses: fbuireu/github-star-tracker@v1
-  with:
-    github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-    locale: 'es'
-
-- name: Email Spanish team
-  uses: dawidd6/action-send-mail@v9
-  with:
-    server_address: smtp.gmail.com
-    server_port: 587
-    username: ${{ secrets.EMAIL_FROM }}
-    password: ${{ secrets.EMAIL_PASSWORD }}
-    subject: 'Informe de Estrellas'
-    to: team-es@company.com
-    from: Star Tracker
-    html_body: ${{ steps.tracker-es.outputs.report-html }}
-```
-
----
-
-## 📱 Display Examples
-
-### Basic Badge in README
-
-**Your repository `README.md`:**
-
-```markdown
-# My Project
-
-![GitHub Stars](https://raw.githubusercontent.com/USERNAME/REPO/star-tracker-data/stars-badge.svg)
-
-Track all my GitHub stars: [View Report](https://github.com/USERNAME/REPO/tree/star-tracker-data)
-```
-
----
-
-### Badge with Link
-
-Make the badge clickable:
-
-```markdown
-[![GitHub Stars](https://raw.githubusercontent.com/USERNAME/REPO/star-tracker-data/stars-badge.svg)](https://github.com/USERNAME/REPO/tree/star-tracker-data)
-```
-
----
-
-### Star History Chart in README
-
-Embed the animated star history chart directly in your README:
-
-```markdown
-![Star History](https://raw.githubusercontent.com/USERNAME/REPO/star-tracker-data/charts/star-history.svg)
-```
-
-The chart updates automatically on each run and features an animated line that draws the star growth trend.
-
----
-
-### Chart with Link
-
-Make the chart clickable to view the full report:
-
-```markdown
-[![Star History](https://raw.githubusercontent.com/USERNAME/REPO/star-tracker-data/charts/star-history.svg)](https://github.com/USERNAME/REPO/tree/star-tracker-data)
-```
-
----
-
-### Badge + Chart Together
-
-Show both the badge and the chart in your README:
-
-```markdown
-# My Project
-
-[![GitHub Stars](https://raw.githubusercontent.com/USERNAME/REPO/star-tracker-data/stars-badge.svg)](https://github.com/USERNAME/REPO/tree/star-tracker-data)
-
-## Star History
-
-[![Star History](https://raw.githubusercontent.com/USERNAME/REPO/star-tracker-data/charts/star-history.svg)](https://github.com/USERNAME/REPO/tree/star-tracker-data)
-```
-
----
-
-### Multiple Badges
-
-Show badge with other metrics:
-
-```markdown
-![Build Status](https://github.com/USERNAME/REPO/workflows/CI/badge.svg)
-![GitHub Stars](https://raw.githubusercontent.com/USERNAME/REPO/star-tracker-data/stars-badge.svg)
-![License](https://img.shields.io/github/license/USERNAME/REPO)
-```
-
----
-
-## 🔐 Organization Examples
-
-### Organization-Wide Tracking
-
-Track all repositories in a GitHub organization:
-
-> ⚠️ **Note:** Action currently tracks repositories **owned by the PAT user**, not organization repositories. This is a planned feature.
-
-**Workaround:** Use a bot account with access to all org repos.
-
----
-
-## 🐛 Debug Examples
-
-### Debug Output
-
-Print all outputs for troubleshooting:
+### Notify on New Stargazers
 
 ```yaml
 - name: Track stars
   id: tracker
   uses: fbuireu/github-star-tracker@v1
   with:
-    github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    track-stargazers: true
+
+- name: Log new stargazers
+  if: steps.tracker.outputs.new-stargazers > 0
+  run: echo "🌟 ${{ steps.tracker.outputs.new-stargazers }} new stargazers!"
+```
+
+---
+
+## Schedule Examples
+
+### Daily at Midnight UTC
+
+```yaml
+on:
+  schedule:
+    - cron: '0 0 * * *'
+```
+
+### Weekly on Monday at 9 AM UTC
+
+```yaml
+on:
+  schedule:
+    - cron: '0 9 * * 1'
+```
+
+### Every 6 Hours
+
+```yaml
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+```
+
+### First Day of Every Month
+
+```yaml
+on:
+  schedule:
+    - cron: '0 0 1 * *'
+```
+
+---
+
+## Advanced Examples
+
+### Custom Data Branch
+
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    data-branch: 'my-star-data'
+```
+
+### Extended History (2 Years)
+
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    max-history: '104'
+```
+
+### Top 5 Repos in Charts
+
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    top-repos: '5'
+```
+
+### YAML Configuration File
+
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    config-path: '.github/star-tracker.yml'
+```
+
+With `.github/star-tracker.yml`:
+
+```yaml
+visibility: public
+include_archived: false
+include_forks: false
+min_stars: 5
+exclude_repos:
+  - /^test-.*/
+  - deprecated-project
+locale: en
+include_charts: true
+track_stargazers: true
+top_repos: 5
+notification_threshold: auto
+```
+
+### Complete Setup with All Features
+
+```yaml
+- uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+    visibility: 'public'
+    include-archived: false
+    include-forks: false
+    min-stars: '5'
+    locale: 'en'
+    include-charts: true
+    track-stargazers: true
+    top-repos: '5'
+    max-history: '52'
+    notification-threshold: 'auto'
+    smtp-host: smtp.gmail.com
+    smtp-port: '587'
+    smtp-username: ${{ secrets.EMAIL_FROM }}
+    smtp-password: ${{ secrets.EMAIL_PASSWORD }}
+    email-from: ${{ secrets.EMAIL_FROM }}
+    email-to: ${{ secrets.EMAIL_TO }}
+    send-on-no-changes: false
+```
+
+### Save Report as Artifact
+
+```yaml
+- name: Track stars
+  id: tracker
+  uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
+
+- name: Save report
+  run: echo "${{ steps.tracker.outputs.report }}" > star-report.md
+
+- name: Upload artifact
+  uses: actions/upload-artifact@v4
+  with:
+    name: star-report
+    path: star-report.md
+```
+
+### Debug Outputs
+
+```yaml
+- name: Track stars
+  id: tracker
+  uses: fbuireu/github-star-tracker@v1
+  with:
+    github-token: ${{ secrets.GITHUB_STAR_TRACKER_TOKEN }}
 
 - name: Debug outputs
   run: |
@@ -665,33 +391,14 @@ Print all outputs for troubleshooting:
     echo "Stars changed: ${{ steps.tracker.outputs.stars-changed }}"
     echo "New stars: ${{ steps.tracker.outputs.new-stars }}"
     echo "Lost stars: ${{ steps.tracker.outputs.lost-stars }}"
-    echo "Report length: ${{ length(steps.tracker.outputs.report) }}"
-    echo "HTML report length: ${{ length(steps.tracker.outputs.report-html) }}"
+    echo "Should notify: ${{ steps.tracker.outputs.should-notify }}"
+    echo "New stargazers: ${{ steps.tracker.outputs.new-stargazers }}"
 ```
 
 ---
 
-### Verbose Logging
-
-Enable detailed logs:
-
-```yaml
-- name: Track stars
-  uses: fbuireu/github-star-tracker@v1
-  with:
-    github-token: ${{ secrets.STAR_TRACKER_TOKEN }}
-  env:
-    ACTIONS_STEP_DEBUG: true
-```
-
----
-
-## 📚 More Examples
-
-Need help with a specific use case? Check:
+## Next Steps
 
 - **[Configuration](Configuration)** — All available options
-- **[API Reference](API-Reference)** — Complete input/output reference
-- **[Troubleshooting](Troubleshooting)** — Common issues and solutions
-
-Or [ask in discussions](https://github.com/fbuireu/github-star-tracker/discussions)!
+- **[API Reference](API-Reference)** — Complete inputs/outputs
+- **[Troubleshooting](Troubleshooting)** — Common issues

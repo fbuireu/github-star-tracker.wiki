@@ -13,18 +13,19 @@ config:
 flowchart TD
     trigger(["Workflow Trigger"])
     config["Parse configuration"]
-    fetch["Query GitHub REST API (repos endpoint)"]
+    fetch["Query GitHub REST API(repositories endpoint)"]
     filter["Apply filter criteria"]
-    init["Initialize orphan branch via worktree"]
-    read["Deserialize previous state snapshot"]
+    init["Initialize orphan branch"]
+    read["Deserialize previous  state snapshot"]
     compare["Compute delta metrics"]
     stargazers["Fetch stargazers (opt-in)"]
     forecast["Compute growth forecast"]
     md["Markdown report"]
     json["JSON dataset"]
+    csv["CSV report"]
     svg["SVG badge"]
-    charts["Animated SVG charts"]
     html["HTML digest"]
+    charts["SVG charts"]
     commit["Git commit & push (data branch)"]
     setout["Export action outputs"]
     email{"SMTP configured?"}
@@ -33,8 +34,8 @@ flowchart TD
     trigger --> config --> fetch --> filter
     filter --> init --> read --> compare
     compare --> stargazers --> forecast
-    forecast --> md & json & svg & charts & html
-    md & json & svg & charts & html --> commit --> setout --> email
+    forecast --> md & json & csv & svg & html & charts
+    md & json & csv & svg & html & charts --> commit --> setout --> email
     email -->|Yes| send
 
     style trigger fill:#e1f5ff,stroke:#01579b,stroke-width:2px
@@ -48,9 +49,10 @@ flowchart TD
     style forecast fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
     style md fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
     style json fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
+    style csv fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
     style svg fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
-    style charts fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
     style html fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
+    style charts fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
     style commit fill:#fce4ec,stroke:#880e4f,stroke-width:2px
     style setout fill:#fce4ec,stroke:#880e4f,stroke-width:2px
     style email fill:#fce4ec,stroke:#880e4f,stroke-width:2px

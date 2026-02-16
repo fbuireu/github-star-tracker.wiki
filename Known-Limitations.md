@@ -97,35 +97,80 @@ Forecasts require a minimum of **3 snapshots** (`MIN_SNAPSHOTS = 3`) and project
 
 ---
 
+## 🌗 Dark / Light Mode
+
+### Behavior
+
+SVG charts automatically adapt to the viewer's color scheme using `@media (prefers-color-scheme: dark)` inside the SVG `<style>` block. No configuration input is needed — it works out of the box on GitHub, browsers, and any SVG viewer that respects the media query.
+
+### What adapts
+
+Chrome elements — background, title, legend text, axis labels, grid lines, and axis strokes — switch between a light palette and a dark palette (GitHub dark theme values). Data colors (line strokes, point fills, comparison colors) remain unchanged because they are vibrant enough for both themes.
+
+| Element | Light | Dark |
+|:--------|:------|:-----|
+| Background | `#fff` | `#0d1117` |
+| Text | `#24292e` | `#e6edf3` |
+| Muted text | `#6a737d` | `#8b949e` |
+| Grid lines | `#eee` | `#21262d` |
+| Axis lines | `#6a737d` | `#8b949e` |
+
+### Where it works
+
+| Context | Dark mode support |
+|:--------|:------------------|
+| GitHub README / Markdown | Yes — GitHub respects `prefers-color-scheme` in inline SVGs |
+| Browser (direct SVG open) | Yes |
+| HTML email reports | No — Gmail strips `<style>` blocks; the HTML report uses an explicit light background instead |
+| QuickChart PNG fallbacks | No — PNGs are rasterized with a fixed white background |
+
+### Badges
+
+The Shields.io-style badge (`stars-badge.svg`) does **not** include dark mode styles. Shields badges have their own theming via URL parameters. The badge uses a fixed dark label / accent-colored value scheme that is legible on both light and dark backgrounds.
+
+---
+
 ## 📊 Chart Rendering
 
 ### Limitation
 
-Charts are **static PNG images** generated via [QuickChart.io](https://quickchart.io), an external service. There is no interactive zooming, panning, tooltips, or click-to-drill-down.
+The action produces two types of charts:
+
+1. **Animated SVG charts** — generated locally, committed to the data branch. Support dark/light mode via CSS media queries. No external dependencies.
+2. **QuickChart PNG charts** — generated via [QuickChart.io](https://quickchart.io), used in HTML email reports. Static images, light-only, dependent on an external service.
+
+There is no interactive zooming, panning, tooltips, or click-to-drill-down in either format.
 
 ### Why
 
-GitHub Markdown and HTML emails do not support JavaScript. This rules out client-side chart libraries (Chart.js, D3, Highcharts, etc.) in the report output. The two remaining options for chart rendering are:
+GitHub Markdown and HTML emails do not support JavaScript. This rules out client-side chart libraries (Chart.js, D3, Highcharts, etc.) in the report output.
 
-1. **Server-side image generation** (QuickChart.io, chartimage.com, etc.)
-2. **ASCII/text charts** (limited visual quality)
-
-QuickChart was chosen because it uses the Chart.js configuration format (well-documented, flexible), requires no API key for basic usage, and produces high-quality images suitable for both Markdown and HTML email rendering.
+SVG charts are the primary output: they are self-contained, support CSS animations and dark mode, and require no external service. QuickChart PNGs are used as a fallback in HTML email reports because email clients strip `<style>` blocks, making SVG theming and animations non-functional.
 
 ### Approach
 
-- Charts are encoded as **URL query parameters** (`GET /chart?c={config}`), avoiding the need for POST requests or authentication.
-- The chart configuration is JSON-encoded and URL-encoded, with dimensions fixed at `800x400` pixels.
-- Data points are capped at **30** (`CHART.maxDataPoints`) to keep URLs within browser and email client limits (~8KB URL).
-- Comparison charts are limited to **10 repositories** (`CHART.maxComparison`) with a predefined color palette.
-- Forecast charts use **dashed lines** (`borderDash: [8, 4]` for LR, `[4, 4]` for WMA) to visually distinguish projections from historical data.
-- Milestone annotations (50, 100, 500, 1K, 5K, 10K stars) appear as horizontal dashed lines when milestones fall within the chart's visible range.
+**SVG charts (primary)**
+- Generated entirely in-process using TypeScript string templates.
+- Committed as `.svg` files to the data branch (`charts/` directory).
+- Dimensions fixed at `800x400` pixels.
+- CSS animations for line drawing and point fade-in.
+- `@media (prefers-color-scheme: dark)` for automatic theme switching.
+- Data points capped at **30** (`CHART.maxDataPoints`).
+- Comparison charts limited to **10 repositories** (`CHART.maxComparison`).
+- Milestone annotations (50, 100, 500, 1K, 5K, 10K stars) appear as horizontal dashed lines when within the visible range.
+
+**QuickChart PNGs (email fallback)**
+- Encoded as **URL query parameters** (`GET /chart?c={config}`), no POST requests or authentication needed.
+- Chart.js configuration format (well-documented, flexible).
+- URL length constrained by the 30-data-point cap to stay within browser and email client limits (~8KB URL).
+- Forecast charts use dashed lines (`borderDash: [8, 4]` for LR, `[4, 4]` for WMA).
 
 ### Implications
 
-- If QuickChart.io is down or unreachable, charts will appear as broken images. The report text content is unaffected.
-- Some corporate networks or email security filters may block external image URLs. Charts won't render in those environments.
-- Chart URLs are deterministic — the same data produces the same URL, enabling browser caching.
+- SVG charts have **no external dependency** — they render even offline.
+- If QuickChart.io is down, email chart images appear broken. Report text content is unaffected.
+- Some corporate networks or email security filters may block external image URLs in emails.
+- QuickChart URLs are deterministic — the same data produces the same URL, enabling browser caching.
 
 ---
 
@@ -142,10 +187,12 @@ Email HTML rendering is notoriously inconsistent across clients. Outlook uses th
 ### Approach
 
 - **All styles are inline**: Every HTML element in the report carries its own `style` attribute. No external stylesheets, no `<style>` blocks, no CSS classes.
+- **Explicit light background**: The `<body>` has an explicit `background-color: #fff` to ensure consistent rendering regardless of the email client's own background. Dark mode is not supported in email reports.
 - **No `<details>` in HTML reports**: Collapsible sections (`<details>`/`<summary>`) are used in Markdown reports (for GitHub rendering) but excluded from HTML reports, since email clients do not support them. Per-repo stargazer lists and forecast tables are displayed flat in HTML.
 - **System fonts**: The font stack uses `-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif` — safe system fonts that render consistently everywhere.
 - **`max-width: 600px`**: The report container is capped at 600px, the standard width for email layouts.
 - **No external CSS frameworks**: No Bootstrap, Tailwind, or similar. Every pixel of styling is self-contained in the HTML string.
+- **Charts as QuickChart PNGs**: Email reports use QuickChart PNG images instead of SVGs because email clients strip `<style>` blocks, which would break SVG animations and dark mode theming.
 
 ### What may vary across clients
 

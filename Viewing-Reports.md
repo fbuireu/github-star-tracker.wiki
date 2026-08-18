@@ -12,6 +12,7 @@ All data is automatically saved to a dedicated branch (default: `star-tracker-da
 |---|---|
 | `README.md` | Full Markdown report with embedded SVG charts |
 | `stars-data.json` | Complete historical data (JSON) |
+| `stars-data.csv` | The same run as a flat CSV, one row per repository |
 | `stars-badge.svg` | Star count badge |
 | `charts/star-history.svg` | Animated total stars chart |
 | `charts/comparison.svg` | Top repos comparison chart |
@@ -76,17 +77,17 @@ Access data in subsequent workflow steps for custom integrations.
 
 | Output | Description |
 |---|---|
+| `lost-stars` | Stars lost against the comparison baseline (per run, not cumulative) |
+| `new-stargazers` | New stargazers detected against the stored stargazer list, which every writing run rewrites - not affected by `compare-against` |
+| `new-stars` | Stars gained against the comparison baseline (per run, not cumulative) |
+| `notification-sent` | Whether an email was actually delivered (false when SMTP is unconfigured, `email-to` is empty, or the send failed). A `send-on-no-changes` email sets it `true` even though `should-notify` is `false` |
 | `report` | Full Markdown report |
+| `report-csv` | CSV report of the run |
 | `report-html` | HTML report (for email) |
 | `report-html-path` | File path to the HTML report (for large reports / custom mailers) |
-| `total-stars` | Total star count |
-| `stars-changed` | Whether stars changed against the comparison baseline (`true`/`false`) |
-| `new-stars` | Stars gained against the comparison baseline (per run, not cumulative) |
-| `lost-stars` | Stars lost against the comparison baseline (per run, not cumulative) |
 | `should-notify` | Whether the notification threshold was reached (cumulative across runs) |
-| `new-stargazers` | New stargazers detected against the stored stargazer list, which every writing run rewrites - not affected by `compare-against` |
-| `report-csv` | CSV report of the run |
-| `notification-sent` | Whether an email was actually delivered (false when SMTP is unconfigured, `email-to` is empty, or the send failed). A `send-on-no-changes` email sets it `true` even though `should-notify` is `false` |
+| `stars-changed` | Whether stars changed against the comparison baseline (`true`/`false`) |
+| `total-stars` | Total star count |
 
 > [!NOTE]
 > The comparison baseline is the previous run by default, and [`compare-against`](Configuration#compare-against) can move it to 24h, 7d or 30d ago. `new-stars` and `lost-stars` describe a single run and carry no memory of whether a notification was sent - gate recurring emails on `should-notify`, which accumulates until it fires. See **[Email Notifications](Email-Notifications)**.

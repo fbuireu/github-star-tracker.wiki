@@ -63,26 +63,22 @@ jobs:
           subject: '⭐ Star Update: ${{ steps.tracker.outputs.total-stars }} total (+${{ steps.tracker.outputs.new-stars }})'
           to: ${{ secrets.EMAIL_TO }}
           from: GitHub Star Tracker
-          html_body_file: ${{ steps.tracker.outputs.report-html-path }}
+          html_body: file://${{ steps.tracker.outputs.report-html-path }}
 ```
 
 > [!IMPORTANT]
-> Reports with charts and many repositories can be large. Passing `report-html` directly through `html_body` routes the whole report through a shell environment variable, which can fail with `Argument list too long` for big reports. Use the `report-html-path` output instead - the action writes the HTML to a file and exposes its path, which mailers can read directly:
+> Pass the report as a file, never as its text. Reports with charts and many repositories are large, and
+> `html_body: ${{ steps.tracker.outputs.report-html }}` puts the whole report into the mailer step's environment,
+> which fails with `Argument list too long` once it is big enough. `action-send-mail` has no separate file input:
+> its `html_body` reads a file when the value starts with `file://`. So prefix the `report-html-path` output, as every
+> example on this page does:
 >
 > ```yaml
->       - name: Send email
->         if: steps.tracker.outputs.stars-changed == 'true'
->         uses: dawidd6/action-send-mail@62a2d05b79935ad4fb90ce9079928099579c14ac # v9
->         with:
->           server_address: smtp.gmail.com
->           server_port: 587
->           username: ${{ secrets.EMAIL_FROM }}
->           password: ${{ secrets.EMAIL_PASSWORD }}
->           subject: '⭐ Star Update: ${{ steps.tracker.outputs.total-stars }} total'
->           to: ${{ secrets.EMAIL_TO }}
->           from: GitHub Star Tracker
->           html_body_file: ${{ steps.tracker.outputs.report-html-path }}
+> html_body: file://${{ steps.tracker.outputs.report-html-path }}
 > ```
+>
+> Without the prefix the mailer sends the path itself as the body. The action writes that file on every run,
+> read-only runs and runs where nothing matched included, so the step can always rely on it.
 
 ### With Notification Threshold
 
@@ -107,7 +103,7 @@ Only send email when accumulated changes reach a threshold. `should-notify` accu
     subject: '⭐ Stars changed: ${{ steps.tracker.outputs.total-stars }} total'
     to: ${{ secrets.EMAIL_TO }}
     from: GitHub Star Tracker
-    html_body_file: ${{ steps.tracker.outputs.report-html-path }}
+    html_body: file://${{ steps.tracker.outputs.report-html-path }}
 ```
 
 ---
@@ -198,6 +194,50 @@ per-run figures measured against the comparison baseline and reset every run by 
 The send happens **before** the baseline is persisted, deliberately: it trades a possible duplicate email
 for never losing accumulated change ([ADR 0011](https://github.com/fbuireu/github-star-tracker/blob/main/docs/adr/0011-the-notification-baseline-advances-only-on-delivery.md)).
 
+#### How the Notification Baseline moves
+
+Every run takes the stored value through the same cycle. It reads it, decides whether a Notification is due, lets the
+transport's outcome advance or hold it, and only then finds out whether the result is saved at all:
+
+```mermaid
+---
+config:
+  look: handDrawn
+  layout: dagre
+---
+stateDiagram-v2
+    state "Stored in stars-data.json" as Stored
+    state "Accumulated change measured against it" as Measured
+    state due <<choice>>
+    state delivery <<choice>>
+    state "Advanced to the current total" as Advanced
+    state "Held at its old value" as Held
+    state saved <<choice>>
+    state "Thrown away with the worktree" as Discarded
+
+    [*] --> Stored: fresh data branch, absent and read as 0
+    Stored --> Measured: a Run reads the data branch
+    Measured --> due
+    due --> Held: not due, nothing changed or the threshold not reached
+    due --> delivery: due
+    delivery --> Advanced: the email was sent
+    delivery --> Advanced: no smtp-host, the should-notify output is the notification
+    delivery --> Held: the send failed, or email-to is empty
+    Advanced --> saved
+    Held --> saved
+    saved --> Stored: a writing run pushes it
+    saved --> Discarded: a read-only run, or a refused push
+    Discarded --> Stored: the branch keeps the value it had
+```
+
+- **"Not due" holds the baseline whatever the transport did.** A `send-on-no-changes` email on an unchanged run is a
+  courtesy, not a Notification, so it moves nothing even when it is delivered.
+- **The baseline only ever moves on a writing run that pushes.** A read-only run computes the same outcome and throws
+  it away, which is why a threshold cannot work there. A run whose push is refused throws it away too, after its email
+  went out, so the next run measures from the old value and may email again.
+- **A fresh data branch starts the cycle at `0`.** The first accumulated change is your whole total, so the first
+  Notification is due as soon as that total reaches the threshold.
+
 #### Notification Mode
 
 `notification-mode` chooses how that accumulated change is measured:
@@ -239,13 +279,13 @@ Both inputs drive the built-in email and the `should-notify` output, so the same
     subject: '⭐ Milestone: ${{ steps.tracker.outputs.total-stars }} total stars'
     to: ${{ secrets.EMAIL_TO }}
     from: GitHub Star Tracker
-    html_body_file: ${{ steps.tracker.outputs.report-html-path }}
+    html_body: file://${{ steps.tracker.outputs.report-html-path }}
 ```
 
 Notes:
 
 - `notification-threshold: '0'` still means "notify on every run that has changes", in both modes. `should-notify` also requires that something actually changed.
-- Whether raising the threshold fires an email straight away depends on whether a notification has ever fired on the data branch. If none has, `starsAtLastNotification` is absent and treated as `0`, so the first run fires once immediately and then settles into the threshold rhythm. If you have been running with the default `notification-threshold: '0'`, every changed run has already been notifying, so `starsAtLastNotification` is stored at your current total - raising the threshold does **not** fire immediately, and the next email waits for the full threshold to accumulate from that total.
+- Whether raising the threshold fires an email straight away depends on whether a notification has ever fired on the data branch. If none has, `starsAtLastNotification` is absent and treated as `0`, so the accumulated change is your whole total: the first run fires as soon as that total reaches the threshold, which on most accounts means immediately, and then settles into the threshold rhythm. If you have been running with the default `notification-threshold: '0'`, every changed run has already been notifying, so `starsAtLastNotification` is stored at your current total - raising the threshold does **not** fire immediately, and the next email waits for the full threshold to accumulate from that total.
 - In `net` mode a large **loss** of stars also reaches the threshold, because the absolute change is what is measured. Use `gains` if you only want to hear about growth.
 
 See **[Configuration > notification-threshold](Configuration#notification-threshold)** for details on adaptive thresholds.
@@ -366,7 +406,7 @@ jobs:
           subject: '⭐ Weekly digest: ${{ steps.tracker.outputs.total-stars }} total (+${{ steps.tracker.outputs.new-stars }})'
           to: ${{ secrets.EMAIL_TO }}
           from: GitHub Star Tracker
-          html_body_file: ${{ steps.tracker.outputs.report-html-path }}
+          html_body: file://${{ steps.tracker.outputs.report-html-path }}
 ```
 
 What `compare-against` does to the figures in that digest, including what happens when the stored history is
@@ -477,7 +517,8 @@ The subject is always `<localized subject>: <total stars> (<delta>)`, for exampl
 | Email not received | Check spam folder; verify SMTP credentials; ensure app password for Gmail |
 | Authentication failed | Gmail requires app password (not account password); enable 2FA first |
 | Log shows `Email sent to <address> (message ID: …@localhost)` | The message ID is informational, not the recipient - the email is sent to the `email-to` address shown before it. A `@localhost` message ID means `email-from` had no email address; set `email-from` to a real address (or an `smtp-username` that is one) so it reads e.g. `…@gmail.com` |
-| Custom mailer fails with `Argument list too long` | The report is too large to pass through a shell variable; use the `report-html-path` output with your mailer's file input (e.g. `html_body_file`) instead of `report-html` |
+| Custom mailer fails with `Argument list too long` | The report is too large to pass through the step's environment. Pass the file instead of `report-html`: with `action-send-mail` that is `html_body: file://${{ steps.tracker.outputs.report-html-path }}`, and other mailers name their own file input |
+| Email arrives with a file path as its body | The `file://` prefix is missing, so `action-send-mail` sent the `report-html-path` value as text. Write `html_body: file://${{ steps.tracker.outputs.report-html-path }}` |
 | Charts missing in email | Ensure `include-charts: true`; check that tracked repos have stargazers; check if the email client blocks external images |
 | Charts have a white background in dark mode | The email charts are PNG images, so `prefers-color-scheme` cannot reach them and the mail client darkens everything around them instead. Set `email-theme: dark` (it defaults to following `chart-theme`) |
 | Multiple emails | Check for duplicate workflows; add `if: stars-changed == 'true'` condition |
